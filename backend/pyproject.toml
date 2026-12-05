@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "applyp-backend"
+version = "0.1.0"
+description = "ApplyP — human-supervised AI job application agent (backend)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.32,<1.0",
+  "pydantic>=2.9,<3.0",
+  "pydantic-settings>=2.6,<3.0",
+  "email-validator>=2.2,<3.0",
+  "sqlalchemy[asyncio]>=2.0.36,<2.1",
+  "asyncpg>=0.30,<1.0",
+  "psycopg[binary]>=3.2,<4.0",
+  "alembic>=1.14,<2.0",
+  "pgvector>=0.3.6,<0.5",
+  "redis>=5.2,<7.0",
+  "celery>=5.4,<6.0",
+  "httpx>=0.28,<1.0",
+  "structlog>=24.4,<26.0",
+  "cryptography>=43,<47",
+  "argon2-cffi>=23.1,<26.0",
+  "anthropic>=1.17,<2.0",
+  "pypdf>=5.1,<7.0",
+  "python-docx>=1.1,<2.0",
+  "python-multipart>=0.0.18",
+  "packaging>=24",  # needed by Celery at runtime, missing from slim images
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<9.0",
+  "httpx2>=2.17,<3.0",  # Starlette's TestClient
+  "pytest-asyncio>=0.24,<2.0",
+  "ruff>=0.8,<1.0",
+  "mypy>=1.13,<2.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = ["integration: needs the docker compose stack (postgres + redis)"]
+addopts = "-m 'not integration'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/"]
+
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*", "pgvector", "pgvector.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Celery ships no type information, so its @task decorator is untyped.
+module = ["app.workers.tasks.*"]
+disallow_untyped_decorators = false
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]

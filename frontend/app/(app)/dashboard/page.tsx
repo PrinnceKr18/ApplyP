@@ -1,0 +1,121 @@
+"use client";
+
+import { CheckCircle2, Circle } from "lucide-react";
+import Link from "next/link";
+
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
+import { useDocuments, useFacts, useMe, useProfile } from "@/lib/api/hooks";
+import type { CandidateProfile } from "@/lib/api/types";
+
+function completeness(p: CandidateProfile) {
+  const skills = Object.values(p.skills ?? {}).flat().length;
+  return [
+    { label: "Name and contact email", done: Boolean(p.personal?.full_name && p.personal.email) },
+    { label: "Education", done: (p.education ?? []).length > 0 },
+    { label: "At least 3 skills", done: skills >= 3 },
+    { label: "A project or experience entry", done: (p.projects ?? []).length + (p.experience ?? []).length > 0 },
+    { label: "Target roles", done: (p.preferences?.target_roles ?? []).length > 0 },
+  ];
+}
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const fmtSize = (b: number) => (b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+
+export default function DashboardPage() {
+  const me = useMe();
+  const profile = useProfile();
+  const facts = useFacts();
+  const docs = useDocuments();
+
+  if (profile.isPending) return <Spinner />;
+  if (profile.isError) return <Alert tone="danger" title="Could not load your data">{profile.error.message}</Alert>;
+
+  const p = profile.data?.profile;
+  const checks = p ? completeness(p) : [];
+  const done = checks.filter((c) => c.done).length;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {p?.personal?.full_name ? `Hi, ${p.personal.full_name.split(" ")[0]}` : "Welcome to ApplyP"}
+        </h1>
+        <p className="text-sm text-slate-500">Signed in as {me.data?.email}</p>
+      </header>
+
+      {!p ? (
+        <Card>
+          <CardHeader title="Start with your profile" description="Everything ApplyP does is grounded in what your profile says about you." />
+          <CardBody>
+            <Link href="/profile"><Button>Set up my profile</Button></Link>
+          </CardBody>
+        </Card>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-3">
+          <Card className="md:col-span-2">
+            <CardHeader
+              title="Profile"
+              description={`Revision ${profile.data!.revision}`}
+              action={<Badge tone={done === checks.length ? "success" : "warning"}>{done}/{checks.length} complete</Badge>}
+            />
+            <CardBody>
+              <ul className="space-y-2">
+                {checks.map((c) => (
+                  <li key={c.label} className="flex items-center gap-2 text-sm">
+                    {c.done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden /> : <Circle className="h-4 w-4 text-slate-300" aria-hidden />}
+                    <span className={c.done ? "text-slate-700" : "text-slate-500"}>{c.label}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/profile" className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline">Edit profile →</Link>
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Verified facts" description="Statements resumes and answers may draw on." />
+            <CardBody>
+              {facts.isPending ? <Spinner /> : facts.isError ? (
+                <p className="text-sm text-red-700">{facts.error.message}</p>
+              ) : (
+                <p className="text-3xl font-semibold">{facts.data.length}</p>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader title="Uploaded resumes" description="Stored encrypted. Listed newest first." />
+        <CardBody>
+          {docs.isPending ? <Spinner /> : docs.isError ? (
+            <p className="text-sm text-red-700">{docs.error.message}</p>
+          ) : docs.data.length === 0 ? (
+            <p className="text-sm text-slate-500">No resumes uploaded yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {docs.data.map((doc) => (
+                <li key={doc.id} className="flex items-center justify-between py-2 text-sm">
+                  <span className="truncate font-medium">{doc.filename}</span>
+                  <span className="shrink-0 text-slate-500">{fmtSize(doc.size_bytes)} · {fmtDate(doc.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Coming next" />
+        <CardBody>
+          <p className="text-sm text-slate-600">
+            Job discovery (M3), matching (M4), tailored resumes (M5) and the supervised browser agent with its
+            review queue (M6) are not built yet. They appear greyed out in the sidebar until they are.
+          </p>
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

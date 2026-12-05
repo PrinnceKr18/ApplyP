@@ -1,0 +1,103 @@
+# ApplyP local stack.  Run from the repository root:
+#   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+#
+# Only localhost ports are published. Change every default credential below via .env
+# before exposing this stack anywhere.
+
+name: applyp
+
+x-backend-env: &backend-env
+  APPLYP_ENVIRONMENT: ${APPLYP_ENVIRONMENT:-development}
+  APPLYP_LOG_LEVEL: ${APPLYP_LOG_LEVEL:-INFO}
+  APPLYP_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-applyp}:${POSTGRES_PASSWORD:-applyp}@postgres:5432/${POSTGRES_DB:-applyp}
+  APPLYP_REDIS_URL: redis://redis:6379/0
+  APPLYP_ENCRYPTION_KEY: ${APPLYP_ENCRYPTION_KEY:-}
+  APPLYP_SESSION_SECRET: ${APPLYP_SESSION_SECRET:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-applyp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-applyp}
+      POSTGRES_DB: ${POSTGRES_DB:-applyp}
+    # Host port defaults to 5433 so it does not clash with a locally installed Postgres.
+    ports: ["127.0.0.1:${APPLYP_POSTGRES_HOST_PORT:-5433}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:${APPLYP_REDIS_HOST_PORT:-6379}:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    # Object storage for documents. Optional until uploads move off local disk:
+    # start it with `--profile storage`.
+    profiles: ["storage"]
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-applyp}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-applyp-dev-password}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [miniodata:/data]
+
+  migrate:
+    build: { context: .., dockerfile: infra/docker/api.Dockerfile }
+    environment: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: infra/docker/api.Dockerfile }
+    environment: *backend-env
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [filestore:/app/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/ready').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build: { context: .., dockerfile: infra/docker/api.Dockerfile }
+    environment: *backend-env
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    volumes: [filestore:/app/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+      args: { APPLYP_API_ORIGIN: "http://api:8000" }
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  filestore:
+  pgdata:
+  redisdata:
+  miniodata:
