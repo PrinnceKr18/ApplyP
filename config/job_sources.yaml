@@ -1,0 +1,34 @@
+# Job sources ApplyP checks on a schedule (every APPLYP_DISCOVERY_INTERVAL_HOURS, default 12).
+# Load or refresh them with:  python -m app.cli sync-sources
+#
+# Only official or published job-board APIs are used. Each board below was checked on
+# 2026-12-05 to exist and to list roles in India. Removing an entry here does not delete the
+# source; switch it off on the Sources screen instead.
+#
+#   greenhouse: config {board: <token from boards.greenhouse.io/<token>>}
+#   lever:      config {site: <name from jobs.lever.co/<name>>}
+#   ashby:      config {board: <name from jobs.ashbyhq.com/<name>>}
+#   adzuna:     config {what: "<keywords>", where: "<city>"}  (needs ADZUNA_APP_ID/KEY)
+
+sources:
+  # Greenhouse
+  - {connector: greenhouse, name: Groww, config: {board: groww, company: Groww}}
+  - {connector: greenhouse, name: HackerRank, config: {board: hackerrank, company: HackerRank}}
+  - {connector: greenhouse, name: Druva, config: {board: druva, company: Druva}}
+  - {connector: greenhouse, name: Rubrik, config: {board: rubrik, company: Rubrik}}
+  - {connector: greenhouse, name: Databricks, config: {board: databricks, company: Databricks}}
+  - {connector: greenhouse, name: MongoDB, config: {board: mongodb, company: MongoDB}}
+  - {connector: greenhouse, name: GitLab, config: {board: gitlab, company: GitLab}}
+  # Lever
+  - {connector: lever, name: Meesho, config: {site: meesho, company: Meesho}}
+  - {connector: lever, name: CRED, config: {site: cred, company: CRED}}
+  - {connector: lever, name: Zeta, config: {site: zeta, company: Zeta}}
+  - {connector: lever, name: Paytm, config: {site: paytm, company: Paytm}}
+  - {connector: lever, name: Mindtickle, config: {site: mindtickle, company: Mindtickle}}
+  # Ashby
+  - {connector: ashby, name: Sarvam AI, config: {board: sarvam, company: Sarvam AI}}
+  # Adzuna (off until you add an API key: https://developer.adzuna.com)
+  - connector: adzuna
+    name: "Adzuna: AI / ML roles in India"
+    enabled: false
+    config: {what: "machine learning engineer", max_pages: 2, max_days_old: 30}

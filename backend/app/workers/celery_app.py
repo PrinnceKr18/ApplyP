@@ -1,6 +1,7 @@
 """Celery application. Tasks live in app/workers/tasks/ and are autodiscovered."""
 
 from celery import Celery
+from celery.signals import beat_init
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -24,4 +25,19 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
 )
 # Every task module must be listed here so workers register its tasks.
-celery_app.conf.include = ["app.workers.tasks.system", "app.workers.tasks.documents"]
+celery_app.conf.include = [
+    "app.workers.tasks.system",
+    "app.workers.tasks.documents",
+    "app.workers.tasks.discovery",
+]
+# Run by the `beat` service. Each source is fetched only when it is due
+# (APPLYP_DISCOVERY_INTERVAL_HOURS), so a frequent check costs nothing extra.
+celery_app.conf.beat_schedule = {
+    "discovery-schedule-due": {"task": "discovery.schedule_due", "schedule": 15 * 60.0},
+}
+
+
+@beat_init.connect
+def _schedule_on_start(sender: object, **_: object) -> None:
+    """Check for due sources as soon as beat starts, not one interval later."""
+    celery_app.send_task("discovery.schedule_due")

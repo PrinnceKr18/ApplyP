@@ -1,15 +1,24 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "./client";
 import type {
   CandidateProfile,
+  ConnectorOut,
   DocumentOut,
   DraftOut,
+  JobDetail,
+  JobImportRequest,
+  JobImportResult,
+  JobPage,
   ProfileFact,
   ProfileOut,
+  RunOut,
   SessionOut,
+  SourceCreate,
+  SourceOut,
+  SourceUpdate,
   UnverifiedValue,
   UploadAccepted,
   UserOut,
@@ -134,6 +143,102 @@ export function useConfirmDraft(id: string) {
       qc.setQueryData(keys.profile, p);
       void qc.invalidateQueries({ queryKey: keys.facts });
       void qc.invalidateQueries({ queryKey: keys.draft(id) });
+    },
+  });
+}
+
+// ---------- jobs (M3) ----------
+
+export type JobFilters = {
+  q?: string;
+  location?: string;
+  remote?: string[];
+  employment?: string[];
+  posted_within_days?: number;
+  max_experience_years?: number;
+  include_closed?: boolean;
+  page?: number;
+  page_size?: number;
+};
+
+export function toQuery(params: Record<string, unknown>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === "" || v === false) continue;
+    if (Array.isArray(v)) v.forEach((item) => qs.append(k, String(item)));
+    else qs.set(k, String(v));
+  }
+  const s = qs.toString();
+  return s ? `?${s}` : "";
+}
+
+export function useJobs(filters: JobFilters) {
+  return useQuery({
+    queryKey: ["jobs", filters],
+    queryFn: () => api<JobPage>(`/jobs${toQuery(filters)}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useJob(id: string) {
+  return useQuery({ queryKey: ["jobs", "detail", id], queryFn: () => api<JobDetail>(`/jobs/${id}`) });
+}
+
+export function useImportJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: JobImportRequest) => api<JobImportResult>("/jobs/import", { json: body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["jobs"] }),
+  });
+}
+
+// ---------- sources (M3) ----------
+
+export function useSources() {
+  return useQuery({
+    queryKey: ["sources"],
+    queryFn: () => api<SourceOut[]>("/sources"),
+    // Refresh while any run is in flight so statuses update by themselves.
+    refetchInterval: 5000,
+  });
+}
+
+export function useConnectors() {
+  return useQuery({ queryKey: ["connectors"], queryFn: () => api<ConnectorOut[]>("/connectors") });
+}
+
+export function useRuns() {
+  return useQuery({
+    queryKey: ["runs"],
+    queryFn: () => api<RunOut[]>("/discovery/runs?limit=30"),
+    refetchInterval: 5000,
+  });
+}
+
+export function useCreateSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SourceCreate) => api<SourceOut>("/sources", { json: body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["sources"] }),
+  });
+}
+
+export function useUpdateSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: SourceUpdate & { id: string }) =>
+      api<SourceOut>(`/sources/${id}`, { method: "PATCH", json: body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["sources"] }),
+  });
+}
+
+export function useRunSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<RunOut>(`/sources/${id}/runs`, { method: "POST" }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["sources"] });
     },
   });
 }

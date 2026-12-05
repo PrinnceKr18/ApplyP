@@ -209,6 +209,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Jobs */
+        get: operations["search_jobs_api_v1_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Job */
+        post: operations["import_job_api_v1_jobs_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Connectors */
+        get: operations["list_connectors_api_v1_connectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sources */
+        get: operations["list_sources_api_v1_sources_get"];
+        put?: never;
+        /** Create Source */
+        post: operations["create_source_api_v1_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Source */
+        patch: operations["update_source_api_v1_sources__source_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Source */
+        post: operations["run_source_api_v1_sources__source_id__runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discovery/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_api_v1_discovery_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -227,10 +364,7 @@ export interface components {
         };
         /** Body_upload_resume_api_v1_documents_resume_post */
         Body_upload_resume_api_v1_documents_resume_post: {
-            /**
-             * File
-             * Format: binary
-             */
+            /** File */
             file: string;
         };
         /** CandidateProfile */
@@ -281,6 +415,19 @@ export interface components {
              * @default
              */
             credential_url: string;
+        };
+        /** ConnectorOut */
+        ConnectorOut: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Access Method */
+            access_method: string;
+            /** Available */
+            available: boolean;
+            /** Note */
+            note?: string | null;
         };
         /** DependencyStatus */
         DependencyStatus: {
@@ -437,6 +584,112 @@ export interface components {
             /** App */
             app: string;
         };
+        /** JobDetail */
+        JobDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location Raw */
+            location_raw: string;
+            /**
+             * Remote Type
+             * @enum {string}
+             */
+            remote_type: "onsite" | "hybrid" | "remote" | "unknown";
+            /**
+             * Employment Type
+             * @enum {string}
+             */
+            employment_type: "full_time" | "internship" | "contract" | "part_time" | "temporary" | "unknown";
+            /** Experience Min */
+            experience_min: number | null;
+            /** Experience Max */
+            experience_max: number | null;
+            /** Posted At */
+            posted_at: string | null;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Ats Type */
+            ats_type: string;
+            /**
+             * Is Private
+             * @description Imported by you; nobody else can see it.
+             */
+            is_private: boolean;
+            /** Locations */
+            locations: string[];
+            /**
+             * Description Html
+             * @description Sanitized server-side; safe to render.
+             */
+            description_html: string | null;
+            /** Description Text */
+            description_text: string;
+            /** Apply Url */
+            apply_url: string | null;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Postings */
+            postings: components["schemas"]["PostingOut"][];
+        };
+        /**
+         * JobImportRequest
+         * @description Either ``url`` (a Greenhouse, Lever or Ashby job link) or the pasted job details.
+         */
+        JobImportRequest: {
+            /** Url */
+            url?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Company */
+            company?: string | null;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /** Description */
+            description?: string | null;
+            /** Apply Url */
+            apply_url?: string | null;
+        };
+        /** JobImportResult */
+        JobImportResult: {
+            job: components["schemas"]["JobDetail"];
+            /**
+             * Created
+             * @description False when this job was already in ApplyP.
+             */
+            created: boolean;
+        };
+        /** JobPage */
+        JobPage: {
+            /** Items */
+            items: components["schemas"]["JobSummary"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** JobPreferences */
         JobPreferences: {
             /** Target Roles */
@@ -461,6 +714,53 @@ export interface components {
              * @constant
              */
             application_policy: "review_required";
+        };
+        /** JobSummary */
+        JobSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location Raw */
+            location_raw: string;
+            /**
+             * Remote Type
+             * @enum {string}
+             */
+            remote_type: "onsite" | "hybrid" | "remote" | "unknown";
+            /**
+             * Employment Type
+             * @enum {string}
+             */
+            employment_type: "full_time" | "internship" | "contract" | "part_time" | "temporary" | "unknown";
+            /** Experience Min */
+            experience_min: number | null;
+            /** Experience Max */
+            experience_max: number | null;
+            /** Posted At */
+            posted_at: string | null;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Ats Type */
+            ats_type: string;
+            /**
+             * Is Private
+             * @description Imported by you; nobody else can see it.
+             */
+            is_private: boolean;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -512,6 +812,29 @@ export interface components {
              * @default
              */
             github_url: string;
+        };
+        /** PostingOut */
+        PostingOut: {
+            /** Connector */
+            connector: string;
+            /** Source Name */
+            source_name: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Apply Url */
+            apply_url: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
         };
         /** ProfileFactOut */
         ProfileFactOut: {
@@ -607,6 +930,49 @@ export interface components {
              */
             accept_privacy_notice: true;
         };
+        /** RunOut */
+        RunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Trigger */
+            trigger: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Fetched */
+            fetched: number;
+            /** Created */
+            created: number;
+            /** Merged */
+            merged: number;
+            /** Updated */
+            updated: number;
+            /** Closed */
+            closed: number;
+            /** Skipped */
+            skipped: number;
+            /** Error */
+            error: string | null;
+        };
         /** SessionOut */
         SessionOut: {
             user: components["schemas"]["UserOut"];
@@ -637,6 +1003,72 @@ export interface components {
             tools?: string[];
             /** Other */
             other?: string[];
+        };
+        /** SourceCreate */
+        SourceCreate: {
+            /**
+             * Connector
+             * @enum {string}
+             */
+            connector: "greenhouse" | "lever" | "ashby" | "adzuna";
+            /** Name */
+            name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Rate Limit Per Min
+             * @default 30
+             */
+            rate_limit_per_min: number;
+        };
+        /** SourceOut */
+        SourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Connector */
+            connector: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Enabled */
+            enabled: boolean;
+            /** Rate Limit Per Min */
+            rate_limit_per_min: number;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Last Status */
+            last_status: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /**
+             * Open Jobs
+             * @default 0
+             */
+            open_jobs: number;
+        };
+        /** SourceUpdate */
+        SourceUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Rate Limit Per Min */
+            rate_limit_per_min?: number | null;
         };
         /** UnverifiedValue */
         UnverifiedValue: {
@@ -1035,6 +1467,281 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_jobs_api_v1_jobs_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                location?: string | null;
+                remote?: ("onsite" | "hybrid" | "remote" | "unknown")[] | null;
+                employment?: ("full_time" | "internship" | "contract" | "part_time" | "temporary" | "unknown")[] | null;
+                posted_within_days?: number | null;
+                max_experience_years?: number | null;
+                company?: string | null;
+                include_closed?: boolean;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_job_api_v1_jobs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connectors_api_v1_connectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorOut"][];
+                };
+            };
+        };
+    };
+    list_sources_api_v1_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"][];
+                };
+            };
+        };
+    };
+    create_source_api_v1_sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_source_api_v1_sources__source_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_source_api_v1_sources__source_id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_v1_discovery_runs_get: {
+        parameters: {
+            query?: {
+                source_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"][];
                 };
             };
             /** @description Validation Error */

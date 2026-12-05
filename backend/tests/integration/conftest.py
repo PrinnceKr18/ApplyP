@@ -4,23 +4,53 @@ The schema must be migrated first (`alembic upgrade head`). Each test starts fro
 and an empty Redis rate-limit namespace.
 """
 
-from collections.abc import AsyncIterator
+import os
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import httpx2 as httpx
+import psycopg
 import pytest
-from sqlalchemy import text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.redis import close_redis, get_redis
 from app.db.models import Base
 from app.db.session import dispose_engine, get_session_factory
 from app.main import create_app
 
+# Integration tests empty every table, so they get their own database (<name>_test) and Redis
+# database (15), never the development data. Set before any engine or client is created.
+_dev = Settings()
+_dev_db = make_url(str(_dev.database_url))
+TEST_DATABASE_URL = _dev_db.set(database=f"{_dev_db.database}_test")
+os.environ["APPLYP_DATABASE_URL"] = TEST_DATABASE_URL.render_as_string(hide_password=False)
+os.environ["APPLYP_REDIS_URL"] = str(_dev.redis_url).rsplit("/", 1)[0] + "/15"
+get_settings.cache_clear()
+
 pytestmark = pytest.mark.integration
 
 # A fixed, test-only master key (never used outside tests).
 TEST_MASTER_KEY = "dGVzdC1vbmx5LW1hc3Rlci1rZXktMzItYnl0ZXMhISE="
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _test_database() -> Iterator[None]:
+    """Create the test database if needed and migrate it to the latest schema."""
+    admin = _dev_db.set(drivername="postgresql", database=_dev_db.database)
+    with psycopg.connect(admin.render_as_string(hide_password=False), autocommit=True) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DATABASE_URL.database,)
+        ).fetchone()
+        if not exists:
+            conn.execute(f'CREATE DATABASE "{TEST_DATABASE_URL.database}"')
+    cfg = Config(str(Path(__file__).parents[2] / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).parents[2] / "alembic"))
+    command.upgrade(cfg, "head")
+    yield
 
 
 @pytest.fixture(autouse=True)

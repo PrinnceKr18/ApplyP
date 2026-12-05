@@ -111,8 +111,9 @@ export default function DashboardPage() {
         <CardHeader title="Coming next" />
         <CardBody>
           <p className="text-sm text-slate-600">
-            Job discovery (M3), matching (M4), tailored resumes (M5) and the supervised browser agent with its
-            review queue (M6) are not built yet. They appear greyed out in the sidebar until they are.
+            <Link href="/jobs" className="font-medium text-brand-700 hover:underline">Job Discovery</Link> is
+            live. Matching jobs to your profile (M4), tailored resumes (M5) and the supervised browser agent with
+            its review queue (M6) are not built yet. They appear greyed out in the sidebar until they are.
           </p>
         </CardBody>
       </Card>

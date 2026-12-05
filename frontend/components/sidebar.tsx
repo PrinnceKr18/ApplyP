@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
 // Sections not built yet are shown disabled with the milestone that delivers them,
 // so nothing in the UI pretends to work before it does.
 const NAV = [
-  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/profile", label: "My Profile", Icon: User },
-  { label: "Job Discovery", Icon: Search, planned: "M3" },
+  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, also: [] },
+  { href: "/profile", label: "My Profile", Icon: User, also: [] },
+  { href: "/jobs", label: "Job Discovery", Icon: Search, also: ["/sources"] },
   { label: "Matches", Icon: BarChart3, planned: "M4" },
   { label: "Resumes & Cover Letters", Icon: FileText, planned: "M5" },
   { label: "Review Queue", Icon: ClipboardCheck, planned: "M6" },
@@ -46,10 +46,10 @@ export function Sidebar({ email }: { email: string }) {
             <Link
               key={item.label}
               href={item.href}
-              aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+              aria-current={[item.href, ...item.also].some((h) => pathname.startsWith(h)) ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium",
-                pathname.startsWith(item.href)
+                [item.href, ...item.also].some((h) => pathname.startsWith(h))
                   ? "bg-brand-50 text-brand-700"
                   : "text-slate-700 hover:bg-slate-100",
               )}

@@ -53,7 +53,9 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("APPLYP_GROQ_MODEL", "GROQ_MODEL"),
     )
 
-    @field_validator("anthropic_api_key", "groq_api_key", mode="before")
+    @field_validator(
+        "anthropic_api_key", "groq_api_key", "adzuna_app_id", "adzuna_app_key", mode="before"
+    )
     @classmethod
     def _blank_key_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
@@ -64,6 +66,18 @@ class Settings(BaseSettings):
     storage_dir: str = "storage"
     max_upload_bytes: int = 5 * 1024 * 1024
     resume_parses_per_hour: int = 10
+
+    # Job discovery. The User-Agent names ApplyP honestly; set a contact URL when hosting it.
+    http_user_agent: str = "ApplyP/0.1 (job discovery; +https://github.com/PrinnceKr18/ApplyP)"
+    http_timeout_s: float = 20.0
+    discovery_interval_hours: float = 12.0
+    job_sources_file: str | None = None  # default: config/job_sources.yaml
+    job_imports_per_hour: int = 30
+    # Adzuna's official API (has India coverage). Without both values the connector is off.
+    adzuna_app_id: str | None = Field(default=None, validation_alias=AliasChoices("ADZUNA_APP_ID"))
+    adzuna_app_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("ADZUNA_APP_KEY")
+    )
 
     # Login throttling: failures allowed per window before further attempts are refused.
     login_max_failures_per_email: int = 5

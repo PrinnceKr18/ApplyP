@@ -16,3 +16,23 @@ body {
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+/* Job descriptions: server-sanitized HTML from job boards. */
+.job-description {
+  @apply space-y-3 text-sm leading-6 text-slate-700;
+}
+.job-description h2,
+.job-description h3,
+.job-description h4,
+.job-description h5 {
+  @apply pt-2 font-semibold text-slate-900;
+}
+.job-description ul {
+  @apply list-disc space-y-1 pl-5;
+}
+.job-description ol {
+  @apply list-decimal space-y-1 pl-5;
+}
+.job-description a {
+  @apply text-brand-700 underline;
+}

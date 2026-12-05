@@ -16,6 +16,9 @@ x-backend-env: &backend-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
   GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+  ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+  ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+  APPLYP_DISCOVERY_INTERVAL_HOURS: ${APPLYP_DISCOVERY_INTERVAL_HOURS:-12}
 
 services:
   postgres:
@@ -59,7 +62,8 @@ services:
   migrate:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile }
     environment: *backend-env
-    command: ["alembic", "upgrade", "head"]
+    # Migrate, then add any new sources from config/job_sources.yaml.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli sync-sources"]
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -83,6 +87,15 @@ services:
     environment: *backend-env
     command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
     volumes: [filestore:/app/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  beat:
+    build: { context: .., dockerfile: infra/docker/api.Dockerfile }
+    environment: *backend-env
+    # Queues due discovery runs every 15 minutes. Run exactly one beat.
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

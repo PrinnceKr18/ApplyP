@@ -70,3 +70,12 @@ def get_login_limiters() -> tuple[RedisFailureLimiter, RedisFailureLimiter]:
 LoginLimiters = Annotated[
     tuple[RedisFailureLimiter, RedisFailureLimiter], Depends(get_login_limiters)
 ]
+
+
+async def require_admin(ctx: Auth) -> AuthContext:
+    if ctx.user.role != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an admin can do this")
+    return ctx
+
+
+AdminAuth = Annotated[AuthContext, Depends(require_admin)]

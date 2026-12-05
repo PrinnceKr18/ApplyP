@@ -16,6 +16,7 @@ RUN pip install .
 
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
+COPY config ./config
 
 RUN mkdir -p /app/storage && chown applyp:applyp /app/storage
 USER applyp

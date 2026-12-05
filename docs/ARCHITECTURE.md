@@ -326,6 +326,16 @@ with ETag / If-Modified-Since.
 4. Near-duplicates: embedding cosine ≥ 0.95 within the same company in a 30-day
    window. These become `job_postings` under the same `job`.
 
+**As built in M3 (2026-12-05):** connectors for Greenhouse, Lever, Ashby and Adzuna
+(`backend/app/discovery/`); `PoliteClient` does the robots.txt checks (RFC 9309: 4xx = no
+rules, 5xx = stay away), a Redis-held per-host slot for pacing, Crawl-delay, Retry-After and
+backoff. Dedup steps 1–3 are implemented; step 4 waits for M4's embeddings. Changes from the
+table design above: postings are unique on (`connector`, `source_job_id`) rather than
+(`source_id`, `source_job_id`), so a job reached through a pasted link and through a board is one
+posting; jobs pasted as text carry `owner_user_id` and are visible only to that user; a
+`discovery_runs` table records each run; a board that suddenly returns nothing does not close
+its jobs. `saved_searches` and generic career-page HTML reading are not built.
+
 ### 6.3 Matching Engine (Job Analysis Agent)
 
 Two stages, so the score is reproducible:

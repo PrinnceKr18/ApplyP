@@ -49,3 +49,16 @@ export function emptyProfile(): CandidateProfile {
     },
   };
 }
+
+export type JobSummary = S["JobSummary"];
+export type JobDetail = S["JobDetail"];
+export type JobPage = S["JobPage"];
+export type JobImportRequest = S["JobImportRequest"];
+export type JobImportResult = S["JobImportResult"];
+export type SourceOut = S["SourceOut"];
+export type SourceCreate = S["SourceCreate"];
+export type SourceUpdate = S["SourceUpdate"];
+export type RunOut = S["RunOut"];
+export type ConnectorOut = S["ConnectorOut"];
+export type RemoteType = JobSummary["remote_type"];
+export type EmploymentType = JobSummary["employment_type"];

@@ -13,7 +13,7 @@ Architecture, schema, agent workflow and roadmap: [docs/ARCHITECTURE.md](docs/AR
 | M0 Foundation: repo layout, config, redacted logging, field encryption, health probes, Alembic baseline, Celery, Docker Compose, CI | **Implemented** |
 | M1 Auth + profile + resume parsing | **In progress.** Done: accounts, login sessions with CSRF protection, login throttling, hash-chained audit log, per-user encryption keys, profile save/load with revisions, citable profile facts, resume upload (PDF/DOCX, encrypted at rest) and AI parsing with a check that every value appears in the resume. Not yet: gap analysis, email verification, scanned-PDF (OCR) support |
 | M2 Frontend shell | **Implemented.** Next.js dashboard: sign in / create account, dashboard with profile completeness and uploaded files, full profile editor with save conflict handling, resume upload, and draft review that highlights values not found in the resume and requires each to be fixed or confirmed. Sections for later milestones are shown disabled in the sidebar |
-| M3 Job discovery | Planned |
+| M3 Job discovery | **Implemented.** Greenhouse, Lever and Ashby board connectors (public job APIs) and Adzuna (official API, needs a key); 13 India-hiring boards preconfigured in `config/job_sources.yaml`; robots.txt checks, per-host rate limits and backoff; deduplication by posting id and by company/title/location; jobs closed when a board stops listing them; scheduled runs every 12 h; search with filters (keywords, location incl. city aliases, work mode, job type, experience asked, posting date); job detail; importing Greenhouse/Lever/Ashby links or pasted job text (private to you); a Sources screen. Not yet: embedding-based near-duplicate matching (needs M4's embeddings), ETag caching, generic career-page reading |
 | M4 Matching engine | Planned |
 | M5 Resume, cover letter and question answering | Planned |
 | M6 Browser agent (mock sites) | Planned |
@@ -74,8 +74,11 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d --build
 ```
 
 This starts Postgres (pgvector, on host port 5433), Redis, runs `alembic upgrade head` once, then
-starts the API on http://localhost:8000, a Celery worker, and the dashboard on
+starts the API on http://localhost:8000, a Celery worker, the `beat` scheduler, and the dashboard on
 **http://localhost:3000**.
+
+> If another app (for example another Next.js dev server) also uses port 3000, `localhost:3000`
+> may open that app instead. Use **http://127.0.0.1:3000** for ApplyP, or stop the other app.
 
 Check it:
 
@@ -98,6 +101,33 @@ celery -A app.workers.celery_app:celery_app worker --pool=solo --loglevel=INFO  
 
 (`--pool=solo` is needed because Celery's default pool does not run on Windows.)
 
+### Job discovery
+
+On startup the stack loads the sources in `config/job_sources.yaml` and the `beat` service
+checks each enabled source right away, then every `APPLYP_DISCOVERY_INTERVAL_HOURS` (12).
+The first check of all 13 boards takes a few minutes and finds about 2,000 jobs (about 500 in
+India). Search them under **Job Discovery**.
+
+Adding, switching off or re-checking sources needs an admin. Make your own account an admin
+after signing up:
+
+```powershell
+docker compose -f infra/docker-compose.yml exec api python -m app.cli make-admin you@example.com
+```
+
+To add boards permanently, edit `config/job_sources.yaml` and restart the stack (or run
+`python -m app.cli sync-sources`). Adzuna needs `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` in `.env`
+(free at https://developer.adzuna.com); then switch its source on.
+
+Which sites ApplyP reads, and how:
+
+| Source | How | Notes |
+|---|---|---|
+| Greenhouse, Lever, Ashby boards | Their public job-board APIs | robots.txt checked, at most one request per host every 2 s (or the site's Crawl-delay) |
+| Adzuna | Official API with your key | Adzuna shares a summary, not the full description |
+| A Greenhouse/Lever/Ashby job link you paste | That board's API | Becomes a normal shared job |
+| LinkedIn, Naukri, Indeed, Wellfound and similar | **Never opened.** Their terms forbid automated access | Paste the job text instead; pasted jobs are visible only to you |
+
 ### Run the dashboard on the host (hot reload)
 
 With the API running on port 8000 (and the `web` container stopped, since both use port 3000):
@@ -114,12 +144,15 @@ changing the API, regenerate the TypeScript types with `npm run gen:api` (API mu
 
 ### Integration tests
 
-With the stack running and migrations applied:
+With Postgres and Redis running:
 
 ```powershell
 cd backend
 pytest -m integration
 ```
+
+The tests create and migrate their own database (`applyp_test`) and use Redis database 15, so
+they never touch your development data.
 
 ## API overview (implemented so far)
 
@@ -133,6 +166,11 @@ All under `/api/v1`. Writes need the `X-CSRF-Token` header returned at sign-in.
 | `GET /profile/drafts/{id}` | Parsed draft: status, profile, and values not found in the resume |
 | `POST /profile/drafts/{id}/confirm` | Save the reviewed draft. Values not found in the resume must each be accepted explicitly |
 | `GET /documents` | Your uploaded files |
+| `GET /jobs?q=&location=&remote=&employment=&posted_within_days=&max_experience_years=&page=` | Search jobs |
+| `GET /jobs/{id}` | Job detail with sanitized description and where it was found |
+| `POST /jobs/import` `{url}` or `{title, company, location, description, apply_url?}` | Import a job (30 per hour) |
+| `GET /sources`, `GET /connectors`, `GET /discovery/runs` | Sources and recent runs |
+| `POST /sources`, `PATCH /sources/{id}`, `POST /sources/{id}/runs` | Admin only: add, edit, check now |
 | `GET /health`, `GET /ready` | Probes |
 
 Interactive docs: http://localhost:8000/docs (development only).
