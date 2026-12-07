@@ -224,6 +224,11 @@ _GRAD_YEARS = re.compile(
 _SENTENCE_SPLIT = re.compile(r"(?<=[.;!?])\s+(?=[A-Z])")
 
 
+def degree_levels_in(text: str) -> list[str]:
+    """Degree levels a text mentions ("B.Tech" -> bachelor), in rank order."""
+    return [lvl for lvl, pat in _DEGREE_WORDS.items() if re.search(pat, text)]
+
+
 def taxonomy_extract(text: str, taxonomy: Taxonomy) -> Requirements:
     """Rule-based fallback. Lines under a 'preferred / nice to have' heading, or that say
     'is a plus', count as preferred; everything else as required."""
@@ -242,7 +247,7 @@ def taxonomy_extract(text: str, taxonomy: Taxonomy) -> Requirements:
     min_y, max_y = parse_experience(text)
     if min_y is None and re.search(r"\bfreshers?\b", text, re.I):
         min_y = 0
-    degrees = [lvl for lvl, pat in _DEGREE_WORDS.items() if re.search(pat, text)]
+    degrees = degree_levels_in(text)
     grad = _GRAD_YEARS.search(text)
     years = sorted(int(y) for y in (grad.groups() if grad else ()) if y)
     return Requirements(

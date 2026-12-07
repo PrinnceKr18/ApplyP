@@ -4,6 +4,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { api, ApiError } from "./client";
 import type {
+  AnswerIn,
+  AnswerOut,
+  DocumentKind,
+  GeneratedDetail,
+  GeneratedSummary,
+  QuestionAnswer,
   CandidateProfile,
   ConnectorOut,
   DocumentOut,
@@ -300,5 +306,84 @@ export function useGaps() {
         throw e;
       }
     },
+  });
+}
+
+// ---------- documents and questions (M5) ----------
+
+const BUSY = new Set(["queued", "generating"]);
+
+export function useGeneratedDocuments(jobId?: string) {
+  return useQuery({
+    queryKey: ["generated", "list", jobId ?? "all"],
+    queryFn: () => api<GeneratedSummary[]>(`/generated-documents${jobId ? `?job_id=${jobId}` : ""}`),
+    refetchInterval: (q) => (q.state.data?.some((d) => BUSY.has(d.status)) ? 3000 : false),
+  });
+}
+
+/** One document; polls every 2 s while it is being written. */
+export function useGeneratedDocument(id: string) {
+  return useQuery({
+    queryKey: ["generated", "doc", id],
+    queryFn: () => api<GeneratedDetail>(`/generated-documents/${id}`),
+    refetchInterval: (q) => (q.state.data && BUSY.has(q.state.data.status) ? 2000 : false),
+  });
+}
+
+export function useGenerateDocument(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (kind: DocumentKind) =>
+      api<GeneratedSummary>(`/jobs/${jobId}/documents`, { json: { kind } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["generated", "list"] }),
+  });
+}
+
+export function useApproveDocument(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<GeneratedDetail>(`/generated-documents/${id}/approve`, { method: "POST" }),
+    onSuccess: (d) => {
+      qc.setQueryData(["generated", "doc", id], d);
+      void qc.invalidateQueries({ queryKey: ["generated", "list"] });
+    },
+  });
+}
+
+export function useDeleteDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/generated-documents/${id}`, { method: "DELETE" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["generated", "list"] }),
+  });
+}
+
+export function useAnswerQuestion() {
+  return useMutation({
+    mutationFn: (body: { question: string; job_id?: string | null }) =>
+      api<QuestionAnswer>("/questions/answer", { json: body }),
+  });
+}
+
+export function useAnswers() {
+  return useQuery({ queryKey: ["answers"], queryFn: () => api<AnswerOut[]>("/answers") });
+}
+
+export function useSaveAnswer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: AnswerIn & { id?: string }) =>
+      id
+        ? api<AnswerOut>(`/answers/${id}`, { method: "PUT", json: body })
+        : api<AnswerOut>("/answers", { json: body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["answers"] }),
+  });
+}
+
+export function useDeleteAnswer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/answers/${id}`, { method: "DELETE" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["answers"] }),
   });
 }

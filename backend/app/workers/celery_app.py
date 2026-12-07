@@ -30,6 +30,7 @@ celery_app.conf.include = [
     "app.workers.tasks.documents",
     "app.workers.tasks.discovery",
     "app.workers.tasks.matching",
+    "app.workers.tasks.generated",
 ]
 # Run by the `beat` service. Each source is fetched only when it is due
 # (APPLYP_DISCOVERY_INTERVAL_HOURS), so a frequent check costs nothing extra.

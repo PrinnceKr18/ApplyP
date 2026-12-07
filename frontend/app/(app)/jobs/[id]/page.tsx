@@ -1,12 +1,13 @@
 "use client";
 
-import { ExternalLink, Gauge } from "lucide-react";
+import { ExternalLink, Gauge, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { JobBadges } from "@/components/job-badges";
 import { MatchPanel } from "@/components/match";
+import { GenerateButtons } from "@/components/studio";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,23 @@ export default function JobDetailPage() {
       </div>
 
       <MatchPanel jobId={id} open={checkFit} />
+
+      {j.status !== "closed" ? (
+        <Card>
+          <CardHeader
+            title="Prepare your application"
+            description="Built only from your profile. You review every line, and approve before anything can be downloaded."
+            action={
+              <Link href={`/answers?job=${id}`}>
+                <Button variant="ghost" size="sm"><MessagesSquare className="h-4 w-4" /> Form questions</Button>
+              </Link>
+            }
+          />
+          <CardBody>
+            <GenerateButtons jobId={id} />
+          </CardBody>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader

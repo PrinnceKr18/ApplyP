@@ -76,7 +76,11 @@ def grade(report: Report, case: dict, r: Requirements, tax: Taxonomy) -> None:
 
 def show(name: str, report: Report) -> None:
     print(f"\n== {name} ({report.n} cases) ==")
-    for label, c in (("required", report.required), ("preferred", report.preferred), ("any", report.any)):
+    for label, c in (
+        ("required", report.required),
+        ("preferred", report.preferred),
+        ("any", report.any),
+    ):
         p, r, f = c.prf()
         print(f"  {label:<10} precision {p:.2f}  recall {r:.2f}  F1 {f:.2f}")
     print(f"  min years exact  {report.years_ok}/{report.n}")

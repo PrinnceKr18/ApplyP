@@ -15,7 +15,7 @@ Architecture, schema, agent workflow and roadmap: [docs/ARCHITECTURE.md](docs/AR
 | M2 Frontend shell | **Implemented.** Next.js dashboard: sign in / create account, dashboard with profile completeness and uploaded files, full profile editor with save conflict handling, resume upload, and draft review that highlights values not found in the resume and requires each to be fixed or confirmed. Sections for later milestones are shown disabled in the sidebar |
 | M3 Job discovery | **Implemented.** Greenhouse, Lever and Ashby board connectors (public job APIs) and Adzuna (official API, needs a key); 13 India-hiring boards preconfigured in `config/job_sources.yaml`; robots.txt checks, per-host rate limits and backoff; deduplication by posting id and by company/title/location; jobs closed when a board stops listing them; scheduled runs every 12 h; search with filters (keywords, location incl. city aliases, work mode, job type, experience asked, posting date); job detail; importing Greenhouse/Lever/Ashby links or pasted job text (private to you); a Sources screen. Not yet: embedding-based near-duplicate matching (needs M4's embeddings), ETag caching, generic career-page reading |
 | M4 Matching engine | **Implemented.** Each job's requirements are read by the LLM (checked against the description: anything it doesn't state is dropped) or, without an LLM, by keyword rules over a 130-skill taxonomy (`config/skills_taxonomy.yaml`); local embeddings (`BAAI/bge-small-en-v1.5`, run by the worker, nothing sent out); a deterministic, inspectable score from `config/scoring.yaml` (required/preferred skills, relevance of your projects and experience, experience, education, location) with eligibility caps; a **Matches** page that scores the open jobs nearest your profile; **Check my fit** on every job with the full breakdown, the facts behind each strength, and an optional AI explanation that can't change the score and is rejected if it cites numbers not in the data; skill gaps on the dashboard; an extraction eval in `evals/`. Not yet: partial credit for related skills, near-duplicate job merging |
-| M5 Resume, cover letter and question answering | Planned |
+| M5 Resume, cover letter and question answering | **Implemented.** **Tailor my resume** and **Write a cover letter** on any job: the AI chooses, orders and rewords your own profile lines, each citing the facts it states; a deterministic fact check rejects any line with a number, skill, name or degree its sources don't contain (regenerated once, then dropped and reported). Titles, organizations, dates and education are copied from your profile, never written by the AI. Without an AI provider the resume is your own lines reordered by relevance. **Resumes & Cover Letters** shows your profile and the tailored version side by side, the source of every line, and what was removed; documents download as PDF or Word only after you approve them. **Answer Bank**: form questions are classified; salary, notice period, work authorization, demographic and legal questions are never sent to the AI and are answered only from your saved answers (encrypted); other questions are drafted from your profile and fact-checked. An adversarial eval in `evals/documents/`. Not yet: the LangGraph prepare graph (moved to M6), editing a draft by hand |
 | M6 Browser agent (mock sites) | Planned |
 | M7 Approval and submission | Planned |
 | M8 Tracking dashboard | Planned |
@@ -159,6 +159,33 @@ How scores work, in short (all numbers in `config/scoring.yaml`):
 Check requirement extraction quality with `python ../evals/requirements/run.py` from
 `backend/` (add `--llm` to include the LLM extractor; it uses your API key).
 
+### Resumes, cover letters and form questions
+
+On a job's page, **Tailor my resume** or **Write a cover letter**. The worker writes it in the
+background (cover letters need an AI provider; resumes fall back to your own lines, reordered
+by relevance to the job). Then review it under **Resumes & Cover Letters**:
+
+- Click any line to see the profile fact (or the exact job-posting text) it is based on.
+- The **Fact check** card lists what was removed and why. A line is removed if it contains a
+  number, skill, company, product, place, acronym or degree that its cited facts don't, or if
+  it cites facts from a different job or project. The check is deliberately strict and can
+  reject a fair rewording. It checks facts, not tone: a word like "scalable" or
+  "production-ready" can get through, so read every line before approving.
+- **Approve** when every line is accurate; then download PDF or Word. Your name and contact
+  details are added only when the file is rendered; they are never sent to the AI. If you edit
+  your profile so that a cited line disappears, the draft can't be approved; write a new version.
+
+**Answer Bank** (also linked from each job page as *Form questions*): paste a question from an
+application form. Salary/CTC, notice period, visa or work authorization, personal and
+demographic, and legal or consent questions are never drafted: ApplyP shows your saved answer
+for that question, or asks you to write one. Saved answers are encrypted with your key and
+matched to new questions by wording (same category, 90% similar).
+
+Check the fact check with `python ../evals/documents/run.py` from `backend/`: 25 fabricated
+lines (inflated numbers, also in words or as "3x", added tools, invented employers, places,
+awards and degrees, wrong entries, fake quotes) must be rejected and 10 faithful rewordings
+accepted.
+
 ### Run the dashboard on the host (hot reload)
 
 With the API running on port 8000 (and the `web` container stopped, since both use port 3000):
@@ -205,6 +232,12 @@ All under `/api/v1`. Writes need the `X-CSRF-Token` header returned at sign-in.
 | `GET /jobs/{id}/match?explain=` | Your fit for a job: score, breakdown, requirements, explanation (`explain=true`: AI explanation, 30 per hour) |
 | `GET /recommendations?page=&include_poor=`, `POST /recommendations/refresh` | Your scored matches; start a background refresh (6 per hour) |
 | `GET /profile/gaps` | Skills your best matches ask for that your profile doesn't show |
+| `POST /jobs/{id}/documents` `{kind: resume\|cover_letter}` | Write a tailored document in the background (20 per hour) |
+| `GET /generated-documents?job_id=`, `GET /generated-documents/{id}` | Your documents; one with its content, the original, citations and the fact-check report |
+| `POST /generated-documents/{id}/approve`, `DELETE /generated-documents/{id}` | Approve a draft; delete |
+| `GET /generated-documents/{id}/file?format=pdf\|docx` | Download an approved document |
+| `POST /questions/answer` `{question, job_id?}` | Suggest an answer to a form question (60 per hour) |
+| `GET /answers`, `POST /answers`, `PUT /answers/{id}`, `DELETE /answers/{id}` | Your answer bank |
 | `GET /health`, `GET /ready` | Probes |
 
 Interactive docs: http://localhost:8000/docs (development only).
@@ -222,8 +255,9 @@ an error, never silently retried on another provider. Every call must return JSO
 validates against a Pydantic model.
 
 Note that resume and job text sent for analysis goes to whichever provider serves the call.
-Matching never sends your name or contact details: explanations get only your profile facts
-(skills, projects, experience) and the computed score.
+Matching, tailoring, cover letters and question answers never send your name or contact
+details: the AI gets only your profile facts (summary, skills, projects, experience,
+achievements) and the job posting, which is marked as untrusted content.
 
 ## Quality checks
 

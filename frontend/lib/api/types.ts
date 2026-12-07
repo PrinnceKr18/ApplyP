@@ -71,3 +71,41 @@ export type RecommendationItem = S["RecommendationItem"];
 export type RecommendationPage = S["RecommendationPage"];
 export type RefreshStatus = S["RefreshStatus"];
 export type GapsOut = S["GapsOut"];
+
+export type GeneratedSummary = S["GeneratedSummary"];
+export type GeneratedDetail = S["GeneratedDetail"];
+export type DocumentKind = GeneratedSummary["kind"];
+export type CitedFact = S["CitedFact"];
+export type QuestionAnswer = S["QuestionAnswer"];
+export type QuestionCategory = QuestionAnswer["category"];
+export type AnswerOut = S["AnswerOut"];
+export type AnswerIn = S["AnswerIn"];
+
+/** Content of a generated resume (backend/app/services/generated.py: assemble_resume). */
+export type CitedLine = { text: string; fact_ids: string[]; job_quote?: string | null; kind?: string };
+export type ResumeContent = {
+  summary: CitedLine[];
+  skills: string[];
+  experience: {
+    entry_id: string;
+    role: string;
+    organization: string;
+    employment_type?: string;
+    start_date: string;
+    end_date: string;
+    lines: CitedLine[];
+  }[];
+  projects: {
+    entry_id: string;
+    name: string;
+    technologies: string[];
+    repository_url?: string;
+    demo_url?: string;
+    lines: CitedLine[];
+  }[];
+  education: { degree: string; branch: string; institution: string; graduation_year: number | null; cgpa: number | null }[];
+  certifications: { name: string; issuer: string; year: number | null }[];
+  achievements: { text: string; year: number | null; fact_ids: string[] }[];
+};
+export type LetterContent = { greeting: string; paragraphs: CitedLine[][]; closing: string };
+export type Violation = { round: number; section: string; text: string; problems: string[] };

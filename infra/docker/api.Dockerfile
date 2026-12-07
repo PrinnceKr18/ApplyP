@@ -4,9 +4,16 @@ FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1     HF_HOME=/app/.models/huggingface     HF_HUB_DISABLE_TELEMETRY=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    HF_HOME=/app/.models/huggingface \
+    HF_HUB_DISABLE_TELEMETRY=1
 
 WORKDIR /app
+
+# DejaVu: a Unicode font for rendered resumes and cover letters (₹, curly quotes, accents).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system applyp && useradd --system --gid applyp --home /app applyp
 

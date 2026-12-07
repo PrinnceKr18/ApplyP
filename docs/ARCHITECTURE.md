@@ -21,9 +21,9 @@
 
 In M0 the prototype moved unchanged to `archive/prototype/`; the profile schema and its tests were ported to `backend/`.
 
-Since then M1–M4 have been built (see the README's status table and the "As built" notes in
-each section). Resume tailoring, the browser agent, approval, submission and tracking are
-**planned**, not implemented.
+Since then M1–M5 have been built (see the README's status table and the "As built" notes in
+each section). The browser agent, approval, submission and tracking are **planned**, not
+implemented.
 
 ---
 
@@ -412,6 +412,35 @@ is judged on role and relevance, or capped at 40 when the user has no target rol
   per-item citation popover. A tailored document can be used only after the user
   approves it.
 
+**As built in M5 (2026-12-07):** `backend/app/documents/` (factcheck, tailor, cover_letter,
+questions, render) and `backend/app/services/{generated,questions}.py`. Differences from the
+design above:
+- The LLM never writes titles, organizations, dates, education or certifications: they are
+  copied from the profile when the document is assembled, so there is nothing to compare.
+  It returns lines per entry (E1…, P1…) citing numbered facts (F1…).
+- The validator checks each line's numbers (digits, "3x", number words), taxonomy skills,
+  capitalized names and acronyms (whole words; plurals and possessives allowed) and degree
+  words against the cited facts and their context (role, organization, technologies). A line
+  must cite facts of the entry it is listed under. A sentence about the job must quote the
+  posting exactly, and a sentence that cites profile facts can't borrow skills or numbers from
+  a quote. Names may also come from the job title and company. It is strict on purpose: fair
+  rewordings are sometimes rejected. **Limit:** it checks entities, not meaning, so lower-case
+  embellishments ("production-ready", "scalable", "led") can pass; the user's review is the
+  safeguard for those, which is why every document needs approval.
+- Failing lines go back to the LLM once with the problems; lines still failing are dropped and
+  listed in the document's report. A cover letter with no passing sentence fails.
+- Without an LLM, resumes use the candidate's own lines verbatim, ordered by how many of the
+  job's skills they mention. Cover letters need an LLM.
+- PDF is rendered with reportlab (DejaVu Sans in the image) and DOCX with python-docx, not
+  through Playwright: no browser is needed in the API image. Personal details are added only at
+  render time and never reach the LLM.
+- Approval is per document (`draft → approved`); a draft whose cited facts no longer exist
+  can't be approved. Only approved documents can be downloaded.
+- `evals/documents/adversarial.yaml`: 25 fabrications and 10 faithful rewordings, run by the
+  unit tests.
+- The LangGraph "prepare" graph is moved to M6, where it joins the browser steps; in M5 each
+  document is one Celery task.
+
 ### 6.5 Browser Agent
 
 ```
@@ -478,6 +507,14 @@ open(apply_url) ─▶ detect blockers ─▶ adapter.locate_form()
   pass the same fact-check validator as resumes.
 - Answers the user approves can be saved to `answer_bank`. Retrieval uses the
   question embedding (≥ 0.9) and still needs approval for each application.
+
+**As built in M5:** classification is rule-based (regular expressions, sensitive categories
+checked first and matched broadly), so a sensitive question never reaches the LLM; the LLM can
+also flag a question as sensitive. The answer bank is matched by text similarity of the
+normalized question (`SequenceMatcher` ≥ 0.9, same category), not embeddings: the API process
+doesn't load the embedding model. Answers are encrypted per user (AES-GCM, bound to the row).
+Drafted answers cite facts and pass the same validator. A bank answer is shown as a
+suggestion; using it in an application needs approval in M7.
 
 ### 6.7 Human Approval (SubmissionGuard)
 1. Filling ends with a `form_snapshot` and a `payload_hash`.

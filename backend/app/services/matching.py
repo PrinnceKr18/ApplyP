@@ -439,7 +439,7 @@ def is_fresh(row: MatchResult, revision: int, cfg: ScoringConfig, req: JobRequir
     )
 
 
-async def _visible_job(db: AsyncSession, user_id: uuid.UUID, job_id: uuid.UUID) -> tuple[Job, str]:
+async def visible_job(db: AsyncSession, user_id: uuid.UUID, job_id: uuid.UUID) -> tuple[Job, str]:
     row = (
         await db.execute(
             select(Job, Company.name)
@@ -479,7 +479,7 @@ async def get_match(
 ) -> MatchOut:
     """The user's match for a job, computed if missing or stale. With ``explain``, an
     LLM-written explanation replaces the rules-based one (cached until the score changes)."""
-    job, company = await _visible_job(db, user_id, job_id)
+    job, company = await visible_job(db, user_id, job_id)
     profile, revision = await load_profile(db, user_id)
     cfg, taxonomy = get_config(), get_taxonomy()
     facts = await _facts(db, user_id)

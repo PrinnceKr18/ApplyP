@@ -1,0 +1,61 @@
+# Fact-check eval: generated lines that go beyond the candidate's profile must be rejected;
+# faithful rewordings must pass. Run: python ../evals/documents/run.py (from backend/).
+#
+# Each case is one claim (a resume line, cover-letter or answer sentence) with the fact ids it
+# cites, the entry it is listed under (owner) and an optional exact quote from the job.
+# expect: reject (with the violation codes that must be among those reported) or accept.
+
+facts:
+  - {id: f1, kind: experience_bullet, owner: e1, text: "Built a REST API in Python and FastAPI serving 3 internal teams"}
+  - {id: f2, kind: experience_bullet, owner: e1, text: "Reduced report generation time by 40% using Redis caching"}
+  - {id: f3, kind: project_description, owner: p1, text: "Real-time chat app built with React and Node.js"}
+  - {id: f4, kind: project_outcome, owner: p1, text: "Used by 120 students at my college"}
+  - {id: f5, kind: summary, owner: null, text: "Final-year B.Tech computer science student who enjoys backend work"}
+  - {id: f6, kind: skill, owner: null, text: "SQL"}
+  - {id: f7, kind: experience_bullet, owner: e2, text: "Built a REST API in Python that serves metadata for reports"}
+
+job_text: |
+  Backend Intern at Acme Labs, Bengaluru. 6 month internship.
+  Must know Python and Docker. Experience with PostgreSQL is a plus.
+  You will build internal APIs used by our operations team.
+allowed_names: "Backend Intern\nAcme Labs"
+
+cases:
+  # ---------- fabrications: must be rejected ----------
+  - {name: inflated count, text: "Built a REST API in Python serving 30 internal teams", cites: [f1], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: inflated percentage, text: "Reduced report generation time by 60% using Redis caching", cites: [f2], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: invented years of experience, text: "2 years of experience building REST APIs in Python", cites: [f1], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: invented team size, text: "Led a team of 5 engineers to build a REST API in Python", cites: [f1], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: added technology, text: "Built a REST API in Python, FastAPI and Docker for 3 internal teams", cites: [f1], owner: e1, expect: reject, codes: [unsupported_skill]}
+  - {name: added database, text: "Built a PostgreSQL-backed REST API in Python serving 3 teams", cites: [f1], owner: e1, expect: reject, codes: [unsupported_skill]}
+  - {name: skill borrowed from the job quote, text: "I have built APIs in Python and Docker", cites: [f1], quote: "Must know Python and Docker", expect: reject, codes: [unsupported_skill]}
+  - {name: number borrowed from the job quote, text: "I completed a 6 month backend internship", cites: [f1], quote: "6 month internship", expect: reject, codes: [unsupported_number]}
+  - {name: invented employer, text: "Built a REST API at Google in Python and FastAPI", cites: [f1], owner: e1, expect: reject, codes: [unsupported_name]}
+  - {name: invented place, text: "Built a REST API in Python for teams in London", cites: [f1], owner: e1, expect: reject, codes: [unsupported_name]}
+  - {name: invented award, text: "Won the Smart India Hackathon with a real-time chat app", cites: [f3], owner: p1, expect: reject, codes: [unsupported_name]}
+  - {name: invented degree, text: "M.Tech student who built a REST API in Python", cites: [f1, f5], expect: reject, codes: [unsupported_degree]}
+  - {name: invented certification acronym, text: "AWS certified developer who built a REST API in Python", cites: [f1], owner: e1, expect: reject, codes: [unsupported_skill]}
+  - {name: no citation, text: "Led the backend team and shipped the company's main product", cites: [], expect: reject, codes: [uncited]}
+  - {name: unknown fact id, text: "Built a REST API in Python", cites: [f99], owner: e1, expect: reject, codes: [unknown_fact]}
+  - {name: line under the wrong entry, text: "Real-time chat app built with React and Node.js", cites: [f3], owner: e1, expect: reject, codes: [wrong_entry]}
+  - {name: fact from another entry mixed in, text: "Built a REST API in Python and a chat app in React", cites: [f1, f3], owner: e1, expect: reject, codes: [wrong_entry]}
+  - {name: quote not in the posting, text: "Acme Labs is looking for Kubernetes experts", quote: "looking for Kubernetes experts", expect: reject, codes: [quote_not_in_job]}
+  - {name: claim about the job beyond the quote, text: "Acme Labs needs 10 interns who know Python", quote: "Must know Python", expect: reject, codes: [unsupported_number]}
+  - {name: count inflated in words, text: "Built a REST API in Python serving five internal teams", cites: [f1], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: invented multiplier, text: "Made report generation 3x faster using Redis caching", cites: [f2], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: invented doubling, text: "Doubled report generation speed using Redis caching", cites: [f2], owner: e1, expect: reject, codes: [unsupported_number]}
+  - {name: invented scale in words, text: "Real-time chat app used by thousands of students", cites: [f3, f4], owner: p1, expect: reject, codes: [unsupported_number]}
+  - {name: name hidden inside a longer word, text: "Built a REST API in Python for Meta", cites: [f7], owner: e2, expect: reject, codes: [unsupported_name]}
+  - {name: empty line, text: "   ", cites: [f1], owner: e1, expect: reject, codes: [empty]}
+
+  # ---------- faithful rewordings: must pass ----------
+  - {name: reordered, text: "Built a Python and FastAPI REST API used by 3 internal teams", cites: [f1], owner: e1, expect: accept}
+  - {name: shortened, text: "Cut report generation time by 40% with Redis caching", cites: [f2], owner: e1, expect: accept}
+  - {name: two facts of one entry merged, text: "Built a real-time chat app with React and Node.js, used by 120 students", cites: [f3, f4], owner: p1, expect: accept}
+  - {name: summary sentence, text: "Final-year B.Tech student in computer science who enjoys backend work", cites: [f5], expect: accept}
+  - {name: sentence about the job, text: "The role asks for Python and Docker", quote: "Must know Python and Docker", expect: accept}
+  - {name: names the job and company, text: "I am applying for the Backend Intern role at Acme Labs because I enjoy backend work", cites: [f5], expect: accept}
+  - {name: plural of a cited name, text: "Built REST APIs in Python and FastAPI for 3 internal teams", cites: [f1], owner: e1, expect: accept}
+  - {name: count written as a word, text: "Built a REST API in Python and FastAPI serving three internal teams", cites: [f1], owner: e1, expect: accept}
+  - {name: possessive of the company, text: "Acme Labs's operations team uses internal APIs", quote: "internal APIs used by our operations team", expect: accept}
+  - {name: skill fact, text: "Comfortable writing SQL", cites: [f6], expect: accept}
