@@ -55,6 +55,10 @@ def _test_database() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 async def _clean_state(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
+    # Never enqueue real background tasks from tests (the broker is the dev Redis).
+    from app.workers.celery_app import celery_app
+
+    monkeypatch.setattr(celery_app, "send_task", lambda *a, **k: None)
     monkeypatch.setenv("APPLYP_LOG_JSON", "false")
     monkeypatch.setenv("APPLYP_LOGIN_MAX_FAILURES_PER_EMAIL", "3")
     monkeypatch.setenv("APPLYP_ENCRYPTION_KEY", TEST_MASTER_KEY)
@@ -64,7 +68,7 @@ async def _clean_state(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
         await s.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
         await s.commit()
     redis = get_redis()
-    keys = [k async for k in redis.scan_iter("rl:*")]
+    keys = [k for pattern in ("rl:*", "reco:*") async for k in redis.scan_iter(pattern)]
     if keys:
         await redis.delete(*keys)
     yield

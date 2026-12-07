@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
-from app.api.deps import Auth, DbSession
+from app.api.deps import Auth, DbSession, Dispatch, reindex_profile
 from app.core.config import get_settings
 from app.core.rate_limit import RedisFailureLimiter
 from app.core.redis import get_redis
@@ -86,10 +86,10 @@ async def get_draft(draft_id: uuid.UUID, ctx: Auth, db: DbSession) -> DraftOut:
 
 @router.post("/profile/drafts/{draft_id}/confirm", response_model=ProfileOut)
 async def confirm_draft(
-    draft_id: uuid.UUID, body: DraftConfirmRequest, ctx: Auth, db: DbSession
+    draft_id: uuid.UUID, body: DraftConfirmRequest, ctx: Auth, db: DbSession, dispatch: Dispatch
 ) -> ProfileOut:
     try:
-        return await resume_service.confirm_draft(
+        saved = await resume_service.confirm_draft(
             db,
             ctx.user,
             draft_id,
@@ -116,3 +116,5 @@ async def confirm_draft(
             status.HTTP_409_CONFLICT,
             f"Profile was changed elsewhere (current revision {exc.current}). Reload and retry.",
         ) from exc
+    reindex_profile(dispatch, ctx.user.id)
+    return saved

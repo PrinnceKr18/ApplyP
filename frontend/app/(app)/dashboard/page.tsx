@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { useDocuments, useFacts, useMe, useProfile } from "@/lib/api/hooks";
+import { useDocuments, useFacts, useGaps, useMe, useProfile } from "@/lib/api/hooks";
 import type { CandidateProfile } from "@/lib/api/types";
 
 function completeness(p: CandidateProfile) {
@@ -30,6 +30,7 @@ export default function DashboardPage() {
   const profile = useProfile();
   const facts = useFacts();
   const docs = useDocuments();
+  const gaps = useGaps();
 
   if (profile.isPending) return <Spinner />;
   if (profile.isError) return <Alert tone="danger" title="Could not load your data">{profile.error.message}</Alert>;
@@ -87,6 +88,53 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {p ? (
+        <Card>
+          <CardHeader
+            title="Skills your best matches ask for"
+            description={
+              gaps.data?.based_on
+                ? `From your ${gaps.data.based_on} best-scoring open jobs. Add a skill to your profile only if you really have it.`
+                : "Shown after you refresh your matches."
+            }
+            action={<Link href="/matches" className="text-sm font-medium text-brand-700 hover:underline">Matches →</Link>}
+          />
+          <CardBody>
+            {gaps.isPending ? <Spinner /> : gaps.isError ? (
+              <p className="text-sm text-red-700">{gaps.error.message}</p>
+            ) : !gaps.data || gaps.data.based_on === 0 ? (
+              <p className="text-sm text-slate-500">No scored jobs yet.</p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Missing from your profile</p>
+                  {gaps.data.missing.length === 0 ? (
+                    <p className="text-sm text-slate-500">None: your profile covers the required skills.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {gaps.data.missing.map((g) => (
+                        <li key={g.skill} className="text-sm" title={g.examples.length ? `e.g. ${g.examples.join(", ")}` : undefined}>
+                          <span className="font-medium">{g.skill}</span>
+                          <span className="text-slate-500"> · {g.jobs} job{g.jobs === 1 ? "" : "s"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">In demand, and you have them</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {gaps.data.in_demand_you_have.map((g) => (
+                      <Badge key={g.skill} tone="success">{g.skill} · {g.jobs}</Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader title="Uploaded resumes" description="Stored encrypted. Listed newest first." />
         <CardBody>
@@ -111,9 +159,10 @@ export default function DashboardPage() {
         <CardHeader title="Coming next" />
         <CardBody>
           <p className="text-sm text-slate-600">
-            <Link href="/jobs" className="font-medium text-brand-700 hover:underline">Job Discovery</Link> is
-            live. Matching jobs to your profile (M4), tailored resumes (M5) and the supervised browser agent with
-            its review queue (M6) are not built yet. They appear greyed out in the sidebar until they are.
+            <Link href="/jobs" className="font-medium text-brand-700 hover:underline">Job Discovery</Link> and{" "}
+            <Link href="/matches" className="font-medium text-brand-700 hover:underline">Matches</Link> are live.
+            Tailored resumes (M5) and the supervised browser agent with its review queue (M6) are not built yet. They
+            appear greyed out in the sidebar until they are.
           </p>
         </CardBody>
       </Card>

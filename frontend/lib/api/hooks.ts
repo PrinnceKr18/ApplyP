@@ -12,8 +12,12 @@ import type {
   JobImportRequest,
   JobImportResult,
   JobPage,
+  GapsOut,
+  MatchOut,
   ProfileFact,
   ProfileOut,
+  RecommendationPage,
+  RefreshStatus,
   RunOut,
   SessionOut,
   SourceCreate,
@@ -100,6 +104,7 @@ export function useSaveProfile() {
     onSuccess: (p) => {
       qc.setQueryData(keys.profile, p);
       void qc.invalidateQueries({ queryKey: keys.facts });
+      void qc.invalidateQueries({ queryKey: ["matches"] });
     },
   });
 }
@@ -143,6 +148,7 @@ export function useConfirmDraft(id: string) {
       qc.setQueryData(keys.profile, p);
       void qc.invalidateQueries({ queryKey: keys.facts });
       void qc.invalidateQueries({ queryKey: keys.draft(id) });
+      void qc.invalidateQueries({ queryKey: ["matches"] });
     },
   });
 }
@@ -239,6 +245,60 @@ export function useRunSource() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["runs"] });
       void qc.invalidateQueries({ queryKey: ["sources"] });
+    },
+  });
+}
+
+// ---------- matching (M4) ----------
+
+/** The user's fit for one job. Computing it can take a few seconds, so it runs only when asked. */
+export function useMatch(jobId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["matches", "job", jobId],
+    queryFn: () => api<MatchOut>(`/jobs/${jobId}/match`),
+    enabled,
+    retry: false,
+  });
+}
+
+/** Asks the AI to explain the score. The score itself does not change. */
+export function useExplainMatch(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<MatchOut>(`/jobs/${jobId}/match?explain=true`),
+    onSuccess: (m) => qc.setQueryData(["matches", "job", jobId], m),
+  });
+}
+
+/** Stored recommendations. Polls every 3 s while a refresh is queued or running. */
+export function useRecommendations(params: { page: number; include_poor: boolean }) {
+  return useQuery({
+    queryKey: ["matches", "recommendations", params],
+    queryFn: () => api<RecommendationPage>(`/recommendations${toQuery(params)}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data && PENDING.has(q.state.data.refresh.status) ? 3000 : false),
+  });
+}
+
+export function useRefreshRecommendations() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<RefreshStatus>("/recommendations/refresh", { method: "POST" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["matches"] }),
+  });
+}
+
+/** Skills the user's best matches ask for; null when there is no profile yet (409). */
+export function useGaps() {
+  return useQuery({
+    queryKey: ["matches", "gaps"],
+    queryFn: async () => {
+      try {
+        return await api<GapsOut>("/profile/gaps");
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) return null;
+        throw e;
+      }
     },
   });
 }

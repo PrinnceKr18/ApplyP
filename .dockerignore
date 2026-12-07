@@ -15,3 +15,4 @@ backend/pip-*
 storage
 data
 archive
+**/.models

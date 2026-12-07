@@ -14,7 +14,7 @@ Architecture, schema, agent workflow and roadmap: [docs/ARCHITECTURE.md](docs/AR
 | M1 Auth + profile + resume parsing | **In progress.** Done: accounts, login sessions with CSRF protection, login throttling, hash-chained audit log, per-user encryption keys, profile save/load with revisions, citable profile facts, resume upload (PDF/DOCX, encrypted at rest) and AI parsing with a check that every value appears in the resume. Not yet: gap analysis, email verification, scanned-PDF (OCR) support |
 | M2 Frontend shell | **Implemented.** Next.js dashboard: sign in / create account, dashboard with profile completeness and uploaded files, full profile editor with save conflict handling, resume upload, and draft review that highlights values not found in the resume and requires each to be fixed or confirmed. Sections for later milestones are shown disabled in the sidebar |
 | M3 Job discovery | **Implemented.** Greenhouse, Lever and Ashby board connectors (public job APIs) and Adzuna (official API, needs a key); 13 India-hiring boards preconfigured in `config/job_sources.yaml`; robots.txt checks, per-host rate limits and backoff; deduplication by posting id and by company/title/location; jobs closed when a board stops listing them; scheduled runs every 12 h; search with filters (keywords, location incl. city aliases, work mode, job type, experience asked, posting date); job detail; importing Greenhouse/Lever/Ashby links or pasted job text (private to you); a Sources screen. Not yet: embedding-based near-duplicate matching (needs M4's embeddings), ETag caching, generic career-page reading |
-| M4 Matching engine | Planned |
+| M4 Matching engine | **Implemented.** Each job's requirements are read by the LLM (checked against the description: anything it doesn't state is dropped) or, without an LLM, by keyword rules over a 130-skill taxonomy (`config/skills_taxonomy.yaml`); local embeddings (`BAAI/bge-small-en-v1.5`, run by the worker, nothing sent out); a deterministic, inspectable score from `config/scoring.yaml` (required/preferred skills, relevance of your projects and experience, experience, education, location) with eligibility caps; a **Matches** page that scores the open jobs nearest your profile; **Check my fit** on every job with the full breakdown, the facts behind each strength, and an optional AI explanation that can't change the score and is rejected if it cites numbers not in the data; skill gaps on the dashboard; an extraction eval in `evals/`. Not yet: partial credit for related skills, near-duplicate job merging |
 | M5 Resume, cover letter and question answering | Planned |
 | M6 Browser agent (mock sites) | Planned |
 | M7 Approval and submission | Planned |
@@ -128,6 +128,37 @@ Which sites ApplyP reads, and how:
 | A Greenhouse/Lever/Ashby job link you paste | That board's API | Becomes a normal shared job |
 | LinkedIn, Naukri, Indeed, Wellfound and similar | **Never opened.** Their terms forbid automated access | Paste the job text instead; pasted jobs are visible only to you |
 
+### Matching
+
+Open **Matches** and press **Refresh matches**. The worker embeds your profile, picks the open
+jobs nearest to it that fit your location, work-mode and job-type preferences (up to
+`APPLYP_RECOMMENDATION_CANDIDATES`, 200), reads their requirements and scores them. It takes from
+a few seconds to several minutes: the first `APPLYP_LLM_EXTRACTIONS_PER_REFRESH` (25) jobs are
+read by the LLM, and on Groq's free tier rate limits slow this down. After the first failed LLM
+call the rest of that refresh uses the keyword rules. On any job page, **Check my fit** shows
+the breakdown for that job.
+
+The first time, the worker downloads the embedding model (about 130 MB) into the `models`
+volume and embeds every open job (about 300 a minute on a laptop CPU).
+
+How scores work, in short (all numbers in `config/scoring.yaml`):
+
+- Score = fit × eligibility. Fit: required skills 35, preferred skills 10, role 15 (how much of
+  one of your target roles the job title contains, seniority words ignored), relevance of your
+  profile to the job text 20. Eligibility: experience 15, education 10, location 10. A part
+  that can't be assessed is left out and the rest of its group rescaled, never counted as zero.
+- A job that lists no skills is judged on its title and relevance; with no target roles in your
+  profile its fit is at most 40, because embedding relevance alone is too weak a signal.
+- Strong match at 70+, possible at 45+. Caps: a graduation year outside the stated range, or
+  none of the required skills, means *Unlikely*; missing 2+ years of experience, a location
+  outside your preferences (including remote jobs only open in other countries) or a job type
+  you didn't select means at most *Possible*.
+- Soft skills (communication, teamwork) are shown but not scored.
+- Editing your profile marks stored matches out of date until you refresh.
+
+Check requirement extraction quality with `python ../evals/requirements/run.py` from
+`backend/` (add `--llm` to include the LLM extractor; it uses your API key).
+
 ### Run the dashboard on the host (hot reload)
 
 With the API running on port 8000 (and the `web` container stopped, since both use port 3000):
@@ -171,6 +202,9 @@ All under `/api/v1`. Writes need the `X-CSRF-Token` header returned at sign-in.
 | `POST /jobs/import` `{url}` or `{title, company, location, description, apply_url?}` | Import a job (30 per hour) |
 | `GET /sources`, `GET /connectors`, `GET /discovery/runs` | Sources and recent runs |
 | `POST /sources`, `PATCH /sources/{id}`, `POST /sources/{id}/runs` | Admin only: add, edit, check now |
+| `GET /jobs/{id}/match?explain=` | Your fit for a job: score, breakdown, requirements, explanation (`explain=true`: AI explanation, 30 per hour) |
+| `GET /recommendations?page=&include_poor=`, `POST /recommendations/refresh` | Your scored matches; start a background refresh (6 per hour) |
+| `GET /profile/gaps` | Skills your best matches ask for that your profile doesn't show |
 | `GET /health`, `GET /ready` | Probes |
 
 Interactive docs: http://localhost:8000/docs (development only).
@@ -188,6 +222,8 @@ an error, never silently retried on another provider. Every call must return JSO
 validates against a Pydantic model.
 
 Note that resume and job text sent for analysis goes to whichever provider serves the call.
+Matching never sends your name or contact details: explanations get only your profile facts
+(skills, projects, experience) and the computed score.
 
 ## Quality checks
 

@@ -21,8 +21,9 @@
 
 In M0 the prototype moved unchanged to `archive/prototype/`; the profile schema and its tests were ported to `backend/`.
 
-Everything else in this document (matching, resume tailoring, browser agent,
-approval, tracking, frontend) is **planned**, not implemented.
+Since then M1–M4 have been built (see the README's status table and the "As built" notes in
+each section). Resume tailoring, the browser agent, approval, submission and tracking are
+**planned**, not implemented.
 
 ---
 
@@ -137,7 +138,7 @@ flowchart LR
 | Tasks | Celery 5 + Redis 7 | Celery Beat for scheduled discovery and reminders |
 | Orchestration | LangGraph + `langgraph-checkpoint-postgres` | Durable state, interrupts, retries |
 | LLM | Provider interface. Adapters: OpenAI-compatible (OpenAI, Groq, local) and Anthropic | Structured output through JSON schema or tool calling |
-| Embeddings | `sentence-transformers` `BAAI/bge-small-en-v1.5` (384-d) | Runs locally, so no PII leaves the machine for embeddings |
+| Embeddings | `fastembed` (ONNX) `BAAI/bge-small-en-v1.5` (384-d) | Runs locally, so no PII leaves the machine for embeddings |
 | Parsing | `pypdf` / `pdfplumber`, `python-docx`, then LLM structuring | |
 | Rendering | HTML/Jinja2 ATS template, then PDF through Playwright `page.pdf()`; DOCX through `python-docx` | Reuses Playwright, so no extra PDF engine is needed |
 | Browser | Playwright (Python), Chromium | |
@@ -360,6 +361,36 @@ The LLM writes only the **explanation**, from the computed components, and cites
 matched facts. It cannot change the number. Every result stores its config
 version, and the UI states that a score is a guide and does not guarantee
 eligibility.
+
+**As built in M4 (2026-12-07):** `backend/app/matching/` (taxonomy, embeddings, requirements,
+scoring) and `backend/app/services/matching.py`. Differences from the design above:
+- Embeddings use `fastembed` (ONNX) instead of `sentence-transformers`: same model, no PyTorch
+  in the image. Only the worker loads the model; the API never does.
+- Skills match exactly or by alias after normalization. There is **no embedding partial
+  credit** for related skills yet. Soft skills are shown but not scored.
+- Without an LLM, or past the per-refresh LLM budget (`llm_extractions_per_refresh`, 25), or
+  after an LLM failure in a refresh, requirements come from keyword rules over the taxonomy.
+  Stored requirements are re-read when the description, the extractor version or the
+  availability of an LLM changes.
+- LLM-extracted values are kept only if the description supports them (skills found in the
+  text, numbers present, degree words present); the rest are listed as `dropped`.
+- The overall score is fit (skills, relevance) × eligibility (experience, education,
+  location) rather than one weighted mean, so a job with no restrictions doesn't score well
+  just for being unrestricted. A "role" component (target-role words in the job title,
+seniority words ignored, developer = engineer) was added to fit; a job that lists no skills
+is judged on role and relevance, or capped at 40 when the user has no target roles. Relevance
+  (fact-to-job cosine) is calibrated 0.55→0, 0.72→100 from live data; on bge-small it barely
+  separates related from unrelated roles, so it is a minor signal.
+- Extra caps: none of the required skills means *Poor*; a remote job listed only for other
+  countries is treated as outside your locations.
+- Recommendations: open jobs passing the preference filters, nearest to the mean of the
+  user's fact embeddings (pgvector HNSW with iterative scan), scored in a Celery task whose
+  progress is kept in Redis (`reco:{user}`).
+- The AI explanation gets numbered facts (F1…) and the computed breakdown only; it is
+  rejected if it states a number not in that data, and strengths that cite no fact are dropped.
+- `evals/requirements/` holds 12 fictional, hand-labeled job descriptions and a runner for skill
+  precision/recall. Baseline for the keyword extractor: F1 0.97. The labels were written by the
+  same author as the taxonomy, so this overstates quality on real postings.
 
 ### 6.4 Resume and Cover Letter (Resume Agent + Verification Agent)
 - A tailored resume is a **selection, ordering and rewording of existing facts**.

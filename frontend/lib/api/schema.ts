@@ -346,6 +346,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Match
+         * @description Your fit for one job. Computed on first view (this may take a few seconds while the
+         *     job's requirements are read). ``explain=true`` asks the AI to explain the score.
+         */
+        get: operations["job_match_api_v1_jobs__job_id__match_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recommendations */
+        get: operations["recommendations_api_v1_recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recommendations/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Recommendations
+         * @description Find and score the jobs that fit your profile best. Runs in the background.
+         */
+        post: operations["refresh_recommendations_api_v1_recommendations_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profile Gaps
+         * @description Skills your best-matching jobs ask for that your profile doesn't show.
+         */
+        get: operations["profile_gaps_api_v1_profile_gaps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -415,6 +493,22 @@ export interface components {
              * @default
              */
             credential_url: string;
+        };
+        /** ComponentOut */
+        ComponentOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Weight */
+            weight: number;
+            /**
+             * Score
+             * @description 0-100, or null when it couldn't be assessed
+             */
+            score: number | null;
+            /** Detail */
+            detail: string;
         };
         /** ConnectorOut */
         ConnectorOut: {
@@ -568,6 +662,39 @@ export interface components {
              * @default
              */
             description: string;
+        };
+        /** ExplanationOut */
+        ExplanationOut: {
+            /** Summary */
+            summary: string;
+            /** Strengths */
+            strengths: components["schemas"]["Strength"][];
+            /** Gaps */
+            gaps: string[];
+            /**
+             * Source
+             * @description 'rules', or 'ai:<provider>' when an LLM wrote it
+             */
+            source: string;
+        };
+        /** FactRef */
+        FactRef: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** GapsOut */
+        GapsOut: {
+            /**
+             * Based On
+             * @description How many of your best matches this is based on.
+             */
+            based_on: number;
+            /** Missing */
+            missing: components["schemas"]["SkillCount"][];
+            /** In Demand You Have */
+            in_demand_you_have: components["schemas"]["SkillCount"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -772,6 +899,41 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MatchOut */
+        MatchOut: {
+            job: components["schemas"]["JobSummary"];
+            /** Overall */
+            overall: number;
+            /**
+             * Recommendation
+             * @enum {string}
+             */
+            recommendation: "strong" | "possible" | "poor";
+            /** Components */
+            components: components["schemas"]["ComponentOut"][];
+            /** Matched Skills */
+            matched_skills: string[];
+            /** Missing Required */
+            missing_required: string[];
+            /** Missing Preferred */
+            missing_preferred: string[];
+            /** Eligibility Issues */
+            eligibility_issues: string[];
+            requirements: components["schemas"]["RequirementsOut"];
+            explanation: components["schemas"]["ExplanationOut"];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Scoring Version */
+            scoring_version: string;
+            /**
+             * Disclaimer
+             * @default This score is a guide computed from your profile and the job description. It does not guarantee you meet the employer's criteria. Check the original posting.
+             */
+            disclaimer: string;
+        };
         /**
          * PersonalDetails
          * @description Stored encrypted with the user's data key.
@@ -914,6 +1076,62 @@ export interface components {
             database: components["schemas"]["DependencyStatus"];
             redis: components["schemas"]["DependencyStatus"];
         };
+        /** RecommendationItem */
+        RecommendationItem: {
+            job: components["schemas"]["JobSummary"];
+            /** Overall */
+            overall: number;
+            /**
+             * Recommendation
+             * @enum {string}
+             */
+            recommendation: "strong" | "possible" | "poor";
+            /** Matched Skills */
+            matched_skills: string[];
+            /** Missing Required */
+            missing_required: string[];
+            /** Eligibility Issues */
+            eligibility_issues: string[];
+        };
+        /** RecommendationPage */
+        RecommendationPage: {
+            /** Items */
+            items: components["schemas"]["RecommendationItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            refresh: components["schemas"]["RefreshStatus"];
+            /**
+             * Needs Refresh
+             * @description Your profile or the scoring changed since these were computed.
+             */
+            needs_refresh: boolean;
+        };
+        /** RefreshStatus */
+        RefreshStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "queued" | "running" | "done" | "failed";
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /** Message */
+            message?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /**
@@ -929,6 +1147,39 @@ export interface components {
              * @constant
              */
             accept_privacy_notice: true;
+        };
+        /** RequirementsOut */
+        RequirementsOut: {
+            /**
+             * Extractor
+             * @enum {string}
+             */
+            extractor: "llm" | "taxonomy";
+            /** Required Skills */
+            required_skills: string[];
+            /** Preferred Skills */
+            preferred_skills: string[];
+            /** Min Years */
+            min_years: number | null;
+            /** Max Years */
+            max_years: number | null;
+            /** Degree Levels */
+            degree_levels: string[];
+            /** Fields Of Study */
+            fields_of_study: string[];
+            /** Graduation Year Min */
+            graduation_year_min: number | null;
+            /** Graduation Year Max */
+            graduation_year_max: number | null;
+            /** Eligibility Notes */
+            eligibility_notes: string[];
+            /** Responsibilities */
+            responsibilities: string[];
+            /**
+             * Dropped
+             * @description Extracted items removed: not in the description.
+             */
+            dropped: string[];
         };
         /** RunOut */
         RunOut: {
@@ -986,6 +1237,15 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** SkillCount */
+        SkillCount: {
+            /** Skill */
+            skill: string;
+            /** Jobs */
+            jobs: number;
+            /** Examples */
+            examples: string[];
         };
         /** SkillGroups */
         SkillGroups: {
@@ -1069,6 +1329,13 @@ export interface components {
             enabled?: boolean | null;
             /** Rate Limit Per Min */
             rate_limit_per_min?: number | null;
+        };
+        /** Strength */
+        Strength: {
+            /** Point */
+            point: string;
+            /** Facts */
+            facts: components["schemas"]["FactRef"][];
         };
         /** UnverifiedValue */
         UnverifiedValue: {
@@ -1751,6 +2018,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_match_api_v1_jobs__job_id__match_get: {
+        parameters: {
+            query?: {
+                explain?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recommendations_api_v1_recommendations_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                include_poor?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_recommendations_api_v1_recommendations_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshStatus"];
+                };
+            };
+        };
+    };
+    profile_gaps_api_v1_profile_gaps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapsOut"];
                 };
             };
         };

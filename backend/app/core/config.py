@@ -73,6 +73,16 @@ class Settings(BaseSettings):
     discovery_interval_hours: float = 12.0
     job_sources_file: str | None = None  # default: config/job_sources.yaml
     job_imports_per_hour: int = 30
+
+    # Matching (M4). Config files default to config/<name>.yaml in the repository.
+    skills_taxonomy_file: str | None = None
+    scoring_file: str | None = None
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_dir: str = ".models"
+    # Jobs scored per recommendation refresh, after a cheap pre-filter, and how many of them
+    # may need an LLM requirement extraction (the rest use the taxonomy extractor).
+    recommendation_candidates: int = 200
+    llm_extractions_per_refresh: int = 25
     # Adzuna's official API (has India coverage). Without both values the connector is off.
     adzuna_app_id: str | None = Field(default=None, validation_alias=AliasChoices("ADZUNA_APP_ID"))
     adzuna_app_key: SecretStr | None = Field(

@@ -19,6 +19,10 @@ x-backend-env: &backend-env
   ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
   ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
   APPLYP_DISCOVERY_INTERVAL_HOURS: ${APPLYP_DISCOVERY_INTERVAL_HOURS:-12}
+  # The embedding model (about 130 MB) is downloaded by the worker on first use and kept here.
+  APPLYP_EMBEDDING_CACHE_DIR: /app/.models
+  APPLYP_RECOMMENDATION_CANDIDATES: ${APPLYP_RECOMMENDATION_CANDIDATES:-200}
+  APPLYP_LLM_EXTRACTIONS_PER_REFRESH: ${APPLYP_LLM_EXTRACTIONS_PER_REFRESH:-25}
 
 services:
   postgres:
@@ -86,7 +90,7 @@ services:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile }
     environment: *backend-env
     command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
-    volumes: [filestore:/app/storage]
+    volumes: [filestore:/app/storage, models:/app/.models]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -94,7 +98,7 @@ services:
   beat:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile }
     environment: *backend-env
-    # Queues due discovery runs every 15 minutes. Run exactly one beat.
+    # Queues due discovery runs and job embedding every 15 minutes. Run exactly one beat.
     command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -111,6 +115,7 @@ services:
 
 volumes:
   filestore:
+  models:
   pgdata:
   redisdata:
   miniodata:

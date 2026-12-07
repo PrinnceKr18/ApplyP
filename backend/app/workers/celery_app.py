@@ -29,11 +29,14 @@ celery_app.conf.include = [
     "app.workers.tasks.system",
     "app.workers.tasks.documents",
     "app.workers.tasks.discovery",
+    "app.workers.tasks.matching",
 ]
 # Run by the `beat` service. Each source is fetched only when it is due
 # (APPLYP_DISCOVERY_INTERVAL_HOURS), so a frequent check costs nothing extra.
 celery_app.conf.beat_schedule = {
     "discovery-schedule-due": {"task": "discovery.schedule_due", "schedule": 15 * 60.0},
+    # Embeds any job that has no embedding yet (new or changed). Cheap when there are none.
+    "matching-embed-jobs": {"task": "matching.embed_jobs", "schedule": 15 * 60.0},
 }
 
 

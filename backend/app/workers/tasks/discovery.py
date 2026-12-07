@@ -33,6 +33,8 @@ async def _schedule() -> list[uuid.UUID]:
 @celery_app.task(name="discovery.run_source", acks_late=True, max_retries=0)
 def run_source(run_id: str) -> None:
     asyncio.run(_run(uuid.UUID(run_id)))
+    # New or changed jobs need embeddings before they can be matched.
+    celery_app.send_task("matching.embed_jobs")
 
 
 @celery_app.task(name="discovery.schedule_due", max_retries=0)

@@ -70,6 +70,8 @@ async def _company_id(db: AsyncSession, name: str, ats_type: str | None) -> uuid
 
 
 def _apply_content(job: Job, nj: NormalizedJob) -> None:
+    if (job.title, job.description_text) != (nj.title, nj.description_text):
+        job.embedding = None  # re-embedded by the worker
     job.title = nj.title
     job.normalized_title = normalize_title(nj.title)
     job.location_raw = nj.location_raw

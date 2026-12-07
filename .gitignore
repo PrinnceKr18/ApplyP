@@ -36,3 +36,6 @@ Thumbs.db
 
 # Leftovers from interrupted pip installs
 backend/pip-*/
+
+# Downloaded embedding models
+.models/

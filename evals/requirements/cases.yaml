@@ -1,0 +1,165 @@
+# Labeled job descriptions for requirement extraction.
+# Every posting is fictional (invented companies and text). Labels are the canonical skill
+# names from config/skills_taxonomy.yaml that a careful human reader would list as
+# required or preferred, plus the stated minimum years and degree levels.
+version: 1
+cases:
+  - id: backend-fresher
+    title: Backend Engineer (Freshers)
+    text: |
+      About the role
+      You will build APIs for our payments product.
+
+      Requirements:
+      - Strong Python fundamentals
+      - Experience with Django or FastAPI
+      - Good knowledge of SQL and PostgreSQL
+      - B.Tech/BE in Computer Science or related field
+
+      Nice to have:
+      - Docker
+      - Exposure to AWS
+      Freshers welcome. 2025 and 2026 batch only.
+    required: [Python, Django, FastAPI, SQL, PostgreSQL]
+    preferred: [Docker, AWS]
+    min_years: 0
+    degrees: [bachelor]
+
+  - id: frontend-react
+    title: Frontend Developer
+    text: |
+      We are looking for a frontend developer with 1-3 years of experience.
+      Must have: JavaScript, TypeScript, React and HTML/CSS.
+      Experience with Next.js is a plus. Familiarity with Git is required.
+    required: [JavaScript, TypeScript, React, HTML, CSS, Git]
+    preferred: [Next.js]
+    min_years: 1
+    degrees: []
+
+  - id: data-analyst
+    title: Data Analyst
+    text: |
+      What you'll need
+      - Bachelor's degree in any discipline
+      - Advanced Excel and SQL
+      - Experience building dashboards in Power BI or Tableau
+      - Basic Python for data cleaning (pandas)
+      Good to have: statistics coursework.
+    required: [Excel, SQL, Power BI, Tableau, Python, Pandas]
+    preferred: [Statistics]
+    min_years: null
+    degrees: [bachelor]
+
+  - id: ml-engineer
+    title: Machine Learning Engineer
+    text: |
+      Responsibilities: train and deploy models for search ranking.
+      Qualifications:
+      - 2+ years of experience in machine learning
+      - Proficiency in Python and PyTorch or TensorFlow
+      - Experience with scikit-learn and NumPy
+      - M.Tech or MS preferred; B.Tech with strong projects considered
+      Bonus: experience with MLflow and Kubernetes.
+    required: [Machine Learning, Python, PyTorch, TensorFlow, Scikit-learn, NumPy]
+    preferred: [MLflow, Kubernetes]
+    min_years: 2
+    degrees: [bachelor, master]
+
+  - id: genai-intern
+    title: GenAI Intern
+    text: |
+      Join us as an intern for 6 months. You will prototype LLM features.
+      Skills: Python, LangChain, prompt engineering, vector databases.
+      Experience with RAG pipelines and Hugging Face Transformers is a plus.
+      Open to students graduating in 2026.
+    required: [Python, LangChain, Prompt Engineering, Vector Databases]
+    preferred: [RAG, Hugging Face]
+    min_years: null
+    degrees: []
+
+  - id: java-sde
+    title: Software Development Engineer I
+    text: |
+      Requirements
+      - 0-2 years of experience
+      - Strong in Java and Spring Boot
+      - Understanding of data structures and algorithms
+      - Experience with MySQL or MongoDB
+      - REST API design
+      Preferred qualifications
+      - Kafka, Redis
+      - Microservices experience
+    required: [Java, Spring Boot, Data Structures, Algorithms, MySQL, MongoDB, REST APIs]
+    preferred: [Kafka, Redis, Microservices]
+    min_years: 0
+    degrees: []
+
+  - id: devops
+    title: DevOps Engineer
+    text: |
+      You should have 3+ years of experience with Linux, Docker and Kubernetes,
+      CI/CD pipelines (Jenkins or GitHub Actions), and Terraform on AWS or Azure.
+      Scripting in Bash or Python. Golang experience is a plus.
+    required: [Linux, Docker, Kubernetes, CI/CD, Jenkins, GitHub Actions, Terraform, AWS, Azure, Bash, Python]
+    preferred: [Go]
+    min_years: 3
+    degrees: []
+
+  - id: android
+    title: Android Developer
+    text: |
+      Build our consumer app used by millions across India.
+      Must-have skills: Kotlin, Android SDK, Jetpack Compose.
+      Knowledge of Firebase is good to have.
+      We welcome you to apply even if you meet only some requirements.
+    required: [Kotlin, Android, Jetpack Compose]
+    preferred: [Firebase]
+    min_years: null
+    degrees: []
+
+  - id: fullstack-node
+    title: Full Stack Engineer
+    text: |
+      Tech stack: Node.js, Express.js, React, MongoDB.
+      Requirements: 1+ years building web applications, solid JavaScript, TypeScript.
+      Nice to have: GraphQL, AWS Lambda, unit testing with Jest.
+    required: [Node.js, Express.js, React, MongoDB, JavaScript, TypeScript]
+    preferred: [GraphQL, AWS, Jest]
+    min_years: 1
+    degrees: []
+
+  - id: qa
+    title: QA Automation Engineer
+    text: |
+      Requirements:
+      - Experience with Selenium and Python or Java
+      - Knowledge of API testing using Postman
+      - Familiarity with Agile/Scrum
+      - Diploma or graduate degree
+      Plus: Cypress, Playwright.
+    required: [Selenium, Python, Java, Postman, Agile]
+    preferred: [Cypress, Playwright]
+    min_years: null
+    degrees: [diploma, bachelor]
+
+  - id: data-engineer
+    title: Data Engineer
+    text: |
+      We need someone with 2-4 years of experience in building data pipelines.
+      Required: Python, SQL, Apache Spark, Airflow, and a cloud data warehouse
+      such as Snowflake or BigQuery. Preferred: dbt, Kafka, GCP certification.
+    required: [Python, SQL, Spark, Airflow, Snowflake, BigQuery]
+    preferred: [dbt, Kafka, GCP]
+    min_years: 2
+    degrees: []
+
+  - id: no-skills
+    title: Customer Success Associate
+    text: |
+      Help our customers get the most from our product. Strong written and spoken
+      English, empathy and patience. Any graduate can apply. Me and my team will
+      support you in the first months; we will be with you all along.
+    required: []
+    preferred: []
+    min_years: null
+    degrees: [bachelor]

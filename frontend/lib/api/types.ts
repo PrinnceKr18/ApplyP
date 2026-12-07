@@ -62,3 +62,12 @@ export type RunOut = S["RunOut"];
 export type ConnectorOut = S["ConnectorOut"];
 export type RemoteType = JobSummary["remote_type"];
 export type EmploymentType = JobSummary["employment_type"];
+
+export type MatchOut = S["MatchOut"];
+export type MatchComponent = S["ComponentOut"];
+export type MatchExplanation = S["ExplanationOut"];
+export type Recommendation = MatchOut["recommendation"];
+export type RecommendationItem = S["RecommendationItem"];
+export type RecommendationPage = S["RecommendationPage"];
+export type RefreshStatus = S["RefreshStatus"];
+export type GapsOut = S["GapsOut"];

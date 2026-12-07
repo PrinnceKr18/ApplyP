@@ -1,5 +1,7 @@
 """Shared FastAPI dependencies: database session, current user, CSRF enforcement."""
 
+import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -7,11 +9,14 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.logging import get_logger
 from app.core.rate_limit import RedisFailureLimiter
 from app.core.redis import get_redis
 from app.db.models.user import User, UserSession
 from app.db.session import get_db
 from app.services import auth as auth_service
+
+log = get_logger(__name__)
 
 SESSION_COOKIE = "applyp_session"
 CSRF_COOKIE = "applyp_csrf"
@@ -79,3 +84,29 @@ async def require_admin(ctx: Auth) -> AuthContext:
 
 
 AdminAuth = Annotated[AuthContext, Depends(require_admin)]
+
+
+TaskDispatcher = Callable[[str, uuid.UUID], None]
+
+
+def get_task_dispatcher() -> TaskDispatcher:
+    """Sends a background task that takes a user id. Overridden in tests."""
+
+    def dispatch(task: str, user_id: uuid.UUID) -> None:
+        from app.workers.celery_app import celery_app
+
+        celery_app.send_task(task, args=[str(user_id)])
+
+    return dispatch
+
+
+Dispatch = Annotated[TaskDispatcher, Depends(get_task_dispatcher)]
+
+
+def reindex_profile(dispatch: TaskDispatcher, user_id: uuid.UUID) -> None:
+    """Ask the worker to embed the saved profile. Best effort: a save never fails because
+    the queue is down; the next recommendation refresh embeds it anyway."""
+    try:
+        dispatch("matching.embed_profile", user_id)
+    except Exception:
+        log.warning("profile.reindex_dispatch_failed", user_id=str(user_id))

@@ -24,7 +24,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, also: [] },
   { href: "/profile", label: "My Profile", Icon: User, also: [] },
   { href: "/jobs", label: "Job Discovery", Icon: Search, also: ["/sources"] },
-  { label: "Matches", Icon: BarChart3, planned: "M4" },
+  { href: "/matches", label: "Matches", Icon: BarChart3, also: [] },
   { label: "Resumes & Cover Letters", Icon: FileText, planned: "M5" },
   { label: "Review Queue", Icon: ClipboardCheck, planned: "M6" },
   { label: "Applications", Icon: Briefcase, planned: "M7" },

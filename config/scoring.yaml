@@ -1,0 +1,46 @@
+# How ApplyP scores a job against a profile. Deterministic: the same inputs give the same score.
+# Change `version` whenever you change anything here, so stored scores are recomputed.
+version: "2026-12-07.4"
+
+# overall = fit x eligibility / 100
+#   fit         = weighted mean of required_skills, preferred_skills, role, semantic
+#   eligibility = weighted mean of experience, education, location
+# Weights compare components within their group. A component that can't be assessed (e.g. the
+# job lists no skills) is left out and the rest of its group rescaled.
+weights:
+  required_skills: 35
+  preferred_skills: 10
+  role: 15        # share of a target role's words in the job title (seniority words ignored)
+  semantic: 20
+  experience: 15
+  education: 10
+  location: 10
+
+# Highest fit for a job that lists no skills when there are no target roles to compare the
+# title with (relevance alone is too weak a signal), and the fit when nothing can be assessed. Below the "possible" threshold: such jobs show as
+# unlikely unless you choose to look at them.
+no_fit_evidence: 40
+
+recommendation:
+  strong: 70    # overall >= strong  -> "Strong match"
+  possible: 45  # overall >= possible -> "Possible match"; below -> "Unlikely match"
+
+experience:
+  internship_weight: 0.5     # an internship month counts as half a month of experience
+  points_lost_per_missing_year: 40
+  gate_missing_years: 2      # missing more than this caps the result at "Possible"
+
+semantic:
+  # Cosine similarity of the job to your most similar profile facts (bge-small-en-v1.5).
+  # Calibrated on live data (2026-12-07, 200 jobs vs a fresher profile): unrelated roles score
+  # about 0.57-0.62 and the closest matches about 0.66-0.72, so the range maps onto that.
+  floor: 0.55     # -> 0 points
+  ceiling: 0.72   # -> 100 points
+  top_facts: 3
+
+skills:
+  # A skill in your profile text (project, experience) but not in your skills list still counts.
+  from_profile_text: true
+  # A job whose stated skills you have none of is at most an "Unlikely match", however well
+  # the rest fits. Soft skills (communication, teamwork...) are never scored.
+  cap_when_no_required_skill: true

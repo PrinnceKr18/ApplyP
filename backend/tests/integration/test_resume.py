@@ -195,8 +195,9 @@ async def test_uploads_are_rate_limited(app_client: httpx.AsyncClient) -> None:
 
 async def test_same_file_is_stored_once(app_client: httpx.AsyncClient) -> None:
     csrf = await _sign_in(app_client)
-    a = (await _upload(app_client, csrf, docx_bytes())).json()
-    b = (await _upload(app_client, csrf, docx_bytes())).json()
+    data = docx_bytes()  # built once: zip entries carry timestamps
+    a = (await _upload(app_client, csrf, data)).json()
+    b = (await _upload(app_client, csrf, data)).json()
     assert a["document_id"] == b["document_id"] and a["draft_id"] != b["draft_id"]
     docs = (await app_client.get("/api/v1/documents")).json()
     assert len(docs) == 1 and docs[0]["filename"] == "cv.docx"

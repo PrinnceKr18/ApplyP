@@ -1,10 +1,12 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Gauge } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 
 import { JobBadges } from "@/components/job-badges";
+import { MatchPanel } from "@/components/match";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ const CONNECTOR_LABEL: Record<string, string> = {
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
   const job = useJob(id);
+  const [checkFit, setCheckFit] = useState(false);
 
   if (job.isPending) return <Spinner />;
   if (job.isError) return <Alert tone="danger" title="Could not load this job">{job.error.message}</Alert>;
@@ -56,10 +59,14 @@ export default function JobDetailPage() {
             <Button variant="secondary"><ExternalLink className="h-4 w-4" /> View original posting</Button>
           </a>
         ) : null}
-        <Button disabled title="Matching arrives in M4; applying with your approval in M6–M7">
-          Check my fit (M4)
-        </Button>
+        {!checkFit ? (
+          <Button onClick={() => setCheckFit(true)}>
+            <Gauge className="h-4 w-4" /> Check my fit
+          </Button>
+        ) : null}
       </div>
+
+      <MatchPanel jobId={id} open={checkFit} />
 
       <Card>
         <CardHeader

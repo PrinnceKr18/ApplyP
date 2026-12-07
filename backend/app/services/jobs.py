@@ -201,3 +201,16 @@ async def import_job(
         counts, outcomes = await ingest(db, [nj], owner_user_id=user_id)
     await db.commit()
     return outcomes[0].job_id, counts.created == 1
+
+
+async def summary_for(db: AsyncSession, user_id: uuid.UUID, job_id: uuid.UUID) -> JobSummary:
+    row = (
+        await db.execute(
+            select(Job, Company.name)
+            .join(Company, Company.id == Job.company_id)
+            .where(Job.id == job_id, _visible(user_id))
+        )
+    ).first()
+    if row is None:
+        raise JobNotFoundError
+    return _summary(row[0], row[1])

@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
+  // Reading a job's requirements or explaining a score calls an LLM, which can take a minute
+  // when the provider is rate limiting. The default proxy timeout (30 s) would cut it off.
+  experimental: { proxyTimeout: 120_000 },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${API_ORIGIN}/api/v1/:path*` }];
   },

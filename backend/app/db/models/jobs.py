@@ -94,6 +94,12 @@ class Job(IdMixin, TimestampMixin, Base):
 
     __table_args__ = (
         Index("ix_jobs_search_vector", "search_vector", postgresql_using="gin"),
+        Index(
+            "ix_jobs_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
         Index("ix_jobs_company_id", "company_id"),
         Index("ix_jobs_status_posted", "status", "posted_at"),
         # One public job per fingerprint, and one per fingerprint in each user's imports.
