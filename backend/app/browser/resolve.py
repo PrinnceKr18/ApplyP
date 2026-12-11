@@ -7,12 +7,12 @@
 | question  | an answer drafted from the profile and fact-checked (always shown in review) |
 | bank      | salary, notice period, availability, relocation: the user's saved answer only |
 | sensitive | never filled by the agent: only an answer the user gives for this application |
-| consent   | never: consent and declaration boxes are always left for the user |
+| consent   | only the user's own choice for this application; a required box pauses to ask |
 | unknown   | the user's answer for this application, otherwise left for the user |
 
-An answer the user gives for this application (``Context.user_answers``) is used for any field
-except consent boxes. Nothing is ever guessed: no value means the field is left for the user,
-and a required field left for the user pauses the run.
+An answer the user gives for this application (``Context.user_answers``) is used for any field;
+for a consent or declaration box, only an explicit tick. Nothing is ever guessed: no value means
+the field is left for the user, and a required field left for the user pauses the run.
 """
 
 import re
@@ -186,6 +186,33 @@ def _fit(f: FormField, r: Resolution, wanted: str) -> Resolution:
     return r
 
 
+YES = frozenset({"yes", "on", "true", "checked", "1", "i agree"})
+
+
+def _consent(f: FormField, r: Resolution, user: str | None) -> Resolution:
+    """Consent and declaration boxes: never the agent's decision. A box is ticked only when
+    the user ticked it in ApplyP for this application; a required one pauses to ask."""
+    if user is not None:
+        r.source = "user"
+        if f.type == "checkbox":
+            if user.strip().lower() in YES:
+                r.status, r.value, r.display = "filled", "on", "Ticked by you"
+                r.note = "You ticked this in ApplyP; the agent ticked it for you."
+            else:
+                r.status = "needs_user" if f.required else "left_for_user"
+                r.note = "You chose not to tick this."
+            return r
+        if f.type != "checkbox_group":
+            return _fit(f, r, user)
+    r.status = "needs_user" if f.required else "left_for_user"
+    r.note = (
+        "Only you can agree to this. Tick it in ApplyP and the agent will tick it for you."
+        if f.required
+        else "Consent and declaration boxes are left for you."
+    )
+    return r
+
+
 def _missing(f: FormField, r: Resolution, note: str) -> Resolution:
     r.status = "needs_user" if f.required else "skipped"
     r.note = note
@@ -197,9 +224,7 @@ async def resolve(f: FormField, key: str, ctx: Context) -> Resolution:
     r = Resolution(ref=f.ref, key=key, category=category, status="needs_user")
 
     if category == "consent" or (f.type == "checkbox" and category != "document"):
-        r.status = "left_for_user"
-        r.note = "Consent and declaration boxes are always left for you to tick."
-        return r
+        return _consent(f, r, ctx.user_answers.get(f.ref))
 
     user = ctx.user_answers.get(f.ref)
     if user:

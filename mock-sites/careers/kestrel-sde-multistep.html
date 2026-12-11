@@ -9,7 +9,7 @@
 <p class="fixture">ApplyP test fixture: Kestrel Fintech is a fictional company and this is not a real job.</p>
 <h1>Software Development Engineer I</h1>
 <p>Kestrel Fintech · Hyderabad · 0-1 years</p>
-<form id="careers-form" action="/not-submitted.html" method="get" novalidate>
+<form id="careers-form" action="/apply" method="post" enctype="multipart/form-data" novalidate>
   <p id="step-indicator" aria-live="polite">Step 1 of 3</p>
 
   <section class="step" data-step="1">
@@ -78,7 +78,8 @@
     <select id="category" name="category">
       <option value="">Select</option><option>General</option><option>OBC</option><option>SC</option><option>ST</option><option>EWS</option>
     </select>
-    <label><input type="checkbox" id="declaration" name="declaration"> I declare that the information given above is true to the best of my knowledge. <span class="req">*</span></label>
+    <label><input type="checkbox" id="declaration" name="declaration" required> I declare that the information given above is true to the best of my knowledge. <span class="req">*</span></label>
+    <p class="error" id="err-3" role="alert" hidden></p>
     <button type="button" class="back" data-next="2">Back</button>
     <button type="submit" id="final-submit">Submit</button>
   </section>
@@ -104,6 +105,22 @@
       show(b.dataset.next);
     }),
   );
+  // Like a real site: the last step's required fields (including the declaration box) must
+  // be complete, or the form isn't sent.
+  document.getElementById("careers-form").addEventListener("submit", (e) => {
+    const last = document.querySelector('.step[data-step="3"]');
+    const missing = [...last.querySelectorAll("[required]")].filter((el) =>
+      el.type === "checkbox" ? !el.checked : el.type === "file" ? !el.files.length : !el.value,
+    );
+    if (missing.length) {
+      e.preventDefault();
+      const err = last.querySelector(".error");
+      if (err) {
+        err.hidden = false;
+        err.textContent = "Please complete the declaration and all required fields.";
+      }
+    }
+  });
 </script>
 </body>
 </html>

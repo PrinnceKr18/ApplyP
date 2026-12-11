@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     browser_live_url: str = "http://browser:6080"
     # A paused run (waiting for the user) closes its browser after this long.
     browser_idle_timeout_s: int = 30 * 60
+    # How long an approval (its single-use submit token) stays valid.
+    submit_token_ttl_s: int = 5 * 60
     browser_headless: bool = False  # headed on the container's virtual display
     # Adzuna's official API (has India coverage). Without both values the connector is off.
     adzuna_app_id: str | None = Field(default=None, validation_alias=AliasChoices("ADZUNA_APP_ID"))

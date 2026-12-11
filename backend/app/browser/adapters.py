@@ -122,3 +122,26 @@ ADAPTERS: tuple[Adapter, ...] = (GREENHOUSE, LEVER, GENERIC)
 
 def pick(page: Page) -> Adapter:
     return next(a for a in ADAPTERS if a.matches(page))
+
+
+_CONFIRMED = re.compile(
+    r"thank(s| you) for (your )?(applying|application|submitting)"
+    r"|application (has been |was )?(received|submitted)"
+    r"|we('ve| have) received your application"
+    r"|successfully (submitted|applied)",
+    re.I,
+)
+
+
+def confirmation(before: Page, after: Page) -> tuple[bool | None, str]:
+    """After pressing submit: did the site confirm? ``True`` (with the sentence it showed),
+    ``False`` when the same form is still there with errors (it refused the form), ``None`` when
+    it can't be told."""
+    m = _CONFIRMED.search(f"{after.title}\n{after.text}")
+    if m:
+        start = max(0, after.text.find(m.group(0)))
+        return True, (after.text[start : start + 200].strip() or m.group(0))
+    same_form = {f.ref for f in after.fields} == {f.ref for f in before.fields} and after.fields
+    if same_form and after.url.split("#")[0] == before.url.split("#")[0]:
+        return False, "; ".join(after.errors[:3]) or "The site kept the form open."
+    return None, ""

@@ -18,7 +18,7 @@ LLM_MIN_CONFIDENCE = 0.8
 @dataclass(frozen=True)
 class Mapping:
     key: str
-    source: Literal["adapter", "label", "name", "question", "llm", "none"]
+    source: Literal["adapter", "label", "name", "question", "llm", "approved", "none"]
     confidence: float
 
 

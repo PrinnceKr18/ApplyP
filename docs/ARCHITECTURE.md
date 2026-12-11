@@ -21,9 +21,9 @@
 
 In M0 the prototype moved unchanged to `archive/prototype/`; the profile schema and its tests were ported to `backend/`.
 
-Since then M1–M5 have been built (see the README's status table and the "As built" notes in
-each section). The browser agent, approval, submission and tracking are **planned**, not
-implemented.
+Since then M1–M7 have been built (see the README's status table and the "As built" notes in
+each section): the browser agent, approval and submission work on the mock sites only.
+Tracking (M8) and production readiness (M9) are **planned**, not implemented.
 
 ---
 
@@ -574,6 +574,37 @@ suggestion; using it in an application needs approval in M7.
    and needs a new approval. **Reject**: the application closes and the browser
    context is discarded.
 6. Every step is written to `audit_log`.
+
+**As built in M7 (2026-12-11):** `backend/app/services/submission.py` (the guard),
+`backend/app/browser/permit.py`, the submit path in `backend/app/browser/service.py`, table
+`approvals` and the submission columns on `applications` (migration 0009). Differences from
+the design above:
+- **Submitting replays the approved values.** Approving creates a `submit` run. The browser
+  opens the form again and fills each field *only* with the value from the approved fill run's
+  snapshot (no mapping, no AI, no profile lookup); a field that wasn't in the approved form is
+  left empty. It then recomputes the hash, and the guard redeems the token: one `UPDATE … WHERE
+  redeemed_at IS NULL RETURNING` (so a token works once, even under a race), then token hash,
+  expiry, application state, payload hash and host are checked. Only then does it get a
+  `SubmitPermit`, which `actions.press_submit` requires and consumes (single use, bound to the
+  hash). After the permit is issued, cancelling no longer interrupts the click.
+- **The hash covers the form's structure too**: `[step, field, type, required, value]` for
+  every field, files by content, blanks as "". PDFs are rendered with ReportLab's `invariant`
+  mode so the same approved document hashes the same on both runs.
+- **Back to review instead of a dead end.** A mismatch, an expired or invalid token, a cancel
+  or a failure records the approval's outcome and returns the application to
+  `ready_for_review` showing the approved fill, so the user can look again and approve again.
+- **Consent boxes**: a required declaration pauses the run; the box is ticked only when the user
+  ticks it in ApplyP (stored as their answer). `actions.apply` refuses any checkbox not chosen by
+  the user.
+- **Confirmation**: the page after submitting is kept as a last snapshot (text and screenshot).
+  `adapters.confirmation` decides whether it looks like a confirmation; if it can't tell, the
+  application is still `submitted` (the click happened) with a warning to check the site.
+- **No automatic retry after a restart mid-submit**: the run is marked failed with a note to
+  check the site, because the click may already have happened.
+- **Editing** a single value on the review screen is not built; the user fills again (answers
+  are kept) and reviews the new result.
+- **Mock-site server** (`mock-sites/server.py`): forms post to `/apply`, which keeps only the
+  form path and field names (values discarded) so tests can check "submitted exactly once".
 
 ### 6.8 Tracking (Tracking Agent)
 - The state machine (§7.2) is the single source of status. Manual updates go

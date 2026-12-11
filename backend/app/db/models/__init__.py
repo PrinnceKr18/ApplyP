@@ -7,6 +7,7 @@ from app.db.models.applications import (
     Application,
     ApplicationAnswer,
     ApplicationStatusHistory,
+    Approval,
     FormSnapshot,
     HumanIntervention,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "AgentRun",
     "Application",
     "ApplicationAnswer",
+    "Approval",
     "ApplicationStatusHistory",
     "FormSnapshot",
     "HumanIntervention",

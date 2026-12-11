@@ -4,8 +4,7 @@ Chromium runs in the browser image, so run these there (see the README, "Testing
 they skip where Playwright's Chromium can't start. No LLM is configured, so free-text
 questions are left for the user, as they would be with the provider down."""
 
-import functools
-import http.server
+import importlib.util
 import threading
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -34,14 +33,29 @@ pytestmark = pytest.mark.integration
 SITES = Path(__file__).resolve().parents[3] / "mock-sites"
 
 
+def mock_server() -> Any:
+    """The mock sites' own server module (it records submissions: field names only)."""
+    spec = importlib.util.spec_from_file_location("mock_sites_server", SITES / "server.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+MOCK = mock_server()
+
+
 @pytest.fixture(scope="module")
 def sites() -> Iterator[str]:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITES))
-    handler.log_message = lambda *a: None  # type: ignore[attr-defined]
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = MOCK.serve(0, "127.0.0.1")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
+
+
+@pytest.fixture(autouse=True)
+def _no_submissions_yet() -> None:
+    MOCK.SUBMISSIONS.clear()
 
 
 @pytest.fixture
@@ -109,7 +123,11 @@ async def _state(
 
 def _answer(field: dict[str, Any]) -> str:
     """What a user might type for a field the agent left for them."""
-    options = [o for o in field.get("options", []) if o and not o.lower().startswith("select")]
+    if field["type"] == "checkbox":
+        return "yes"  # the user ticks the declaration themselves, in ApplyP
+    options: list[str] = [
+        o for o in field.get("options", []) if o and not o.lower().startswith("select")
+    ]
     if options:
         return next((o for o in options if o.lower() in ("no", "prefer not to say")), options[0])
     return {"expected_ctc": "6", "current_ctc": "0", "notice_period": "Immediately"}.get(
@@ -161,9 +179,10 @@ async def test_pauses_for_answers_then_stops_before_submitting(
     assert fields["resume_upload"]["status"] == "filled" and fields["resume_upload"]["verified"]
     assert fields["expected_ctc"]["source"] == "user"
     # Never answered by the agent; never ticked for the user.
-    assert fields["declaration"]["status"] in ("left_for_user", "needs_user")
+    # Ticked only because the user ticked it when the agent asked.
+    assert fields["declaration"]["status"] == "filled" and fields["declaration"]["source"] == "user"
     assert fields["reservation_category"]["source"] in ("user", "none")
-    assert all(not s["page_url"].endswith("not-submitted.html") for s in steps)
+    assert MOCK.SUBMISSIONS == []  # filling never submits
 
 
 async def test_greenhouse_style_form_leaves_sensitive_and_consent_fields(

@@ -26,6 +26,8 @@ from app.schemas.applications import (
     ApplicationCreate,
     ApplicationDetail,
     ApplicationSummary,
+    ApprovalOut,
+    ApproveIn,
     EventOut,
     InterventionField,
     InterventionOut,
@@ -35,14 +37,14 @@ from app.schemas.applications import (
 )
 from app.services import applications as apps
 from app.services import auth as auth_service
-from app.services import storage
+from app.services import storage, submission
 from app.services.jobs import JobNotFoundError
 from app.services.keyring import user_cipher
 from app.services.matching import NoProfileError
 
 router = APIRouter(tags=["applications"])
 
-LIVE_STATES = ("filling", "waiting_human")
+LIVE_STATES = ("filling", "waiting_human", "submitting")
 # noVNC's own files, served from the browser container's websockify.
 _NOVNC_PATH = re.compile(r"^(vnc\.html|vnc_lite\.html|(app|core|vendor)/[\w./-]+|package\.json)$")
 
@@ -70,6 +72,8 @@ async def _detail(db: DbSession, ctx: Auth, app_id: uuid.UUID) -> ApplicationDet
     run = await apps.current_run(db, a)
     iv = await apps.open_intervention(db, run)
     docs = await apps.approved_documents(db, ctx.user.id, a.job_id)
+    steps = await apps.snapshots(db, ctx.user, a)
+    approval = await submission.latest_approval(db, a.id)
     return ApplicationDetail(
         **_summary(a).model_dump(),
         apply_url=a.apply_url,
@@ -96,9 +100,25 @@ async def _detail(db: DbSession, ctx: Auth, app_id: uuid.UUID) -> ApplicationDet
         )
         if iv
         else None,
-        steps=[StepOut(**s) for s in await apps.snapshots(db, ctx.user, a)],
+        steps=[StepOut(**s) for s in steps],
         payload_hash=a.payload_hash,
         live_view=a.state in LIVE_STATES and run is not None and run.status != "queued",
+        required_gaps=submission.required_gaps(steps) if a.state == "ready_for_review" else [],
+        approval=ApprovalOut(
+            id=approval.id,
+            payload_hash=approval.payload_hash,
+            created_at=approval.created_at,
+            expires_at=approval.expires_at,
+            redeemed_at=approval.redeemed_at,
+            outcome=approval.outcome,
+            detail=approval.detail,
+        )
+        if approval
+        else None,
+        submitted_at=a.submitted_at,
+        submit_confirmed=a.submit_confirmed,
+        confirmation_text=a.confirmation_text,
+        deletable=apps.deletable(a),
     )
 
 
@@ -182,6 +202,40 @@ async def answer_fields(
         await apps.save_answers(db, ctx.user, app_id, [a.model_dump() for a in body.answers])
         if body.resume:
             await apps.resume(db, ctx.user, app_id)
+    except _HANDLED as exc:
+        raise _errors(exc) from exc
+    return await _detail(db, ctx, app_id)
+
+
+def get_approve_limiter() -> RedisFailureLimiter:
+    return RedisFailureLimiter(get_redis(), namespace="approve", max_failures=20, window_s=3600)
+
+
+@router.post("/applications/{app_id}/approve", response_model=ApplicationDetail, status_code=202)
+async def approve(
+    app_id: uuid.UUID,
+    body: ApproveIn,
+    ctx: Auth,
+    db: DbSession,
+    limiter: Annotated[RedisFailureLimiter, Depends(get_approve_limiter)],
+) -> ApplicationDetail:
+    """Approve the filled form you reviewed (by its hash): the agent fills it again with exactly
+    these values and submits it only if nothing changed. Valid for a few minutes, once."""
+    if await limiter.is_blocked(str(ctx.user.id)):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many approvals this hour")
+    try:
+        await submission.approve(db, ctx.user, app_id, body.payload_hash)
+    except _HANDLED as exc:
+        raise _errors(exc) from exc
+    await limiter.register_failure(str(ctx.user.id))
+    return await _detail(db, ctx, app_id)
+
+
+@router.post("/applications/{app_id}/reject", response_model=ApplicationDetail)
+async def reject(app_id: uuid.UUID, ctx: Auth, db: DbSession) -> ApplicationDetail:
+    """Decide not to submit. The application is closed; nothing is sent."""
+    try:
+        await submission.reject(db, ctx.user, app_id)
     except _HANDLED as exc:
         raise _errors(exc) from exc
     return await _detail(db, ctx, app_id)
@@ -285,7 +339,8 @@ async def screenshot(app_id: uuid.UUID, step: int, ctx: Auth, db: DbSession) -> 
     snap = (
         await db.execute(
             select(FormSnapshot).where(
-                FormSnapshot.run_id == a.current_run_id, FormSnapshot.step_index == step
+                FormSnapshot.run_id == await apps.shown_run_id(db, a),
+                FormSnapshot.step_index == step,
             )
         )
     ).scalar_one_or_none()

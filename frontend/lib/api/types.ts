@@ -120,5 +120,6 @@ export type Intervention = S["InterventionOut"];
 export type InterventionField = S["InterventionField"];
 export type FormStep = S["StepOut"];
 export type StepField = S["StepField"];
+export type Approval = S["ApprovalOut"];
 export type AgentEvent = S["EventOut"];
 export type FieldAnswer = S["FieldAnswer"];

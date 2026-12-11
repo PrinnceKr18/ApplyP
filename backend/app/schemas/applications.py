@@ -5,7 +5,16 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 ApplicationState = Literal[
-    "docs_review", "filling", "waiting_human", "ready_for_review", "failed", "withdrawn"
+    "docs_review",
+    "filling",
+    "waiting_human",
+    "ready_for_review",
+    "approved",
+    "submitting",
+    "submitted",
+    "rejected_by_user",
+    "failed",
+    "withdrawn",
 ]
 RunStatus = Literal["queued", "running", "waiting_human", "succeeded", "failed", "cancelled"]
 
@@ -91,6 +100,27 @@ class ApplicationSummary(BaseModel):
     updated_at: datetime
 
 
+class ApprovalOut(BaseModel):
+    id: uuid.UUID
+    payload_hash: str
+    created_at: datetime
+    expires_at: datetime
+    redeemed_at: datetime | None
+    outcome: str = Field(
+        description="pending | submitted | mismatch | expired | invalid | cancelled | failed"
+    )
+    detail: str
+
+
+class ApproveIn(BaseModel):
+    payload_hash: str = Field(
+        min_length=64, max_length=64, description="The hash of the form you reviewed."
+    )
+    confirm: Literal[True] = Field(
+        description="You reviewed every field and want ApplyP to submit this form."
+    )
+
+
 class ApplicationDetail(ApplicationSummary):
     apply_url: str
     resume_document_id: uuid.UUID | None
@@ -103,6 +133,16 @@ class ApplicationDetail(ApplicationSummary):
     steps: list[StepOut]
     payload_hash: str | None
     live_view: bool = Field(description="Whether the live browser view is open for this run.")
+    required_gaps: list[str] = Field(
+        default_factory=list, description="Required fields the form would be sent without."
+    )
+    approval: ApprovalOut | None = None
+    submitted_at: datetime | None = None
+    submit_confirmed: bool | None = Field(
+        default=None, description="Whether the site showed a confirmation after submitting."
+    )
+    confirmation_text: str | None = None
+    deletable: bool = True
 
 
 class EventOut(BaseModel):

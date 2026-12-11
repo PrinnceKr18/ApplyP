@@ -112,9 +112,10 @@ services:
 
   mock-sites:
     # Fictional application forms (and CAPTCHA / login / OTP pages) the browser agent practises
-    # on. Reachable only inside this network; nothing on them submits anywhere.
+    # on. Reachable only inside this network. Approved submissions post back to this server,
+    # which keeps only the form and field names (GET /__submissions) and discards the values.
     image: python:3.12-slim
-    command: ["python", "-m", "http.server", "8090", "--directory", "/sites"]
+    command: ["python", "/sites/server.py", "8090"]
     volumes: ["../mock-sites:/sites:ro"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/')"]

@@ -29,7 +29,7 @@ const NAV = [
   { href: "/studio", label: "Resumes & Cover Letters", Icon: FileText, also: [] },
   { href: "/answers", label: "Answer Bank", Icon: MessagesSquare, also: [] },
   { href: "/applications", label: "Applications", Icon: Briefcase, also: [] },
-  { label: "Review & Submit", Icon: ClipboardCheck, planned: "M7" },
+  { href: "/review", label: "Review & Submit", Icon: ClipboardCheck, also: [] },
   { label: "Safety & Audit", Icon: ShieldCheck, planned: "M8" },
   { label: "Settings", Icon: Settings, planned: "M8" },
 ] as const;

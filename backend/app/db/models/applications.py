@@ -1,11 +1,19 @@
-"""Applications and the agent runs that prepare them (M6: up to the user's review; M7 adds
-approval and submission)."""
+"""Applications, the agent runs that prepare and submit them, and the user's approvals."""
 
 import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -36,6 +44,10 @@ class Application(IdMixin, TimestampMixin, Base):
     )
     current_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     payload_hash: Mapped[str | None] = mapped_column(String(64))
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Whether the site showed a confirmation after submitting, and what it said.
+    submit_confirmed: Mapped[bool | None] = mapped_column(Boolean)
+    confirmation_text: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         UniqueConstraint("user_id", "job_id", name="uq_applications_user_job"),
@@ -152,3 +164,35 @@ class ApplicationStatusHistory(IdMixin, Base):
     actor: Mapped[str] = mapped_column(String(16), nullable=False)  # user | agent
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Approval(IdMixin, TimestampMixin, Base):
+    """The user's approval of one filled form, bound to its payload hash (SubmissionGuard).
+
+    Approving issues a single-use token, valid for a few minutes; only its SHA-256 is stored.
+    The browser agent redeems it once, after re-filling the approved values, and may press the
+    final submit button only if the form's hash still equals ``payload_hash``."""
+
+    __tablename__ = "approvals"
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    fill_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    submit_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="SET NULL")
+    )
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # pending | submitted | mismatch | expired | invalid | cancelled | failed
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    __table_args__ = (Index("ix_approvals_application", "application_id", "created_at"),)

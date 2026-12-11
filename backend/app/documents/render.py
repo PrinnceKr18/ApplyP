@@ -205,6 +205,9 @@ def _pdf(blocks: list[tuple[str, Any]], header: Header, title: str) -> bytes:
     doc = SimpleDocTemplate(
         buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=15 * mm,
         bottomMargin=15 * mm, title=clean(title), author=clean(header.name),
+        # Byte-identical output for the same content (no timestamps or random ids): the
+        # submit run re-renders the approved files and must match the approved hash.
+        invariant=1,
     )  # fmt: skip
     doc.build(story)
     return buf.getvalue()

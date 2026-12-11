@@ -12,6 +12,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { useApplications, useDeleteApplication, useMockJobs, usePractice } from "@/lib/api/hooks";
 import { timeAgo } from "@/lib/format";
 
+// Approved and submitted applications stay in your history (the server refuses to delete them).
+const KEEP = new Set(["approved", "submitting", "submitted"]);
+
 export default function ApplicationsPage() {
   const apps = useApplications();
   const mocks = useMockJobs();
@@ -25,8 +28,9 @@ export default function ApplicationsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
         <p className="text-sm text-slate-500">
           The agent opens the application form, fills it from your profile, approved documents and answers, and stops
-          before the final submit button. It pauses for anything only you can do. In this version it works only on the
-          mock practice sites below, never on a real employer&apos;s site, and it never submits.
+          before the final submit button. It pauses for anything only you can do, and submits only after you review and
+          approve the filled form. In this version it works only on the mock practice sites below, never on a real
+          employer&apos;s site.
         </p>
       </header>
 
@@ -46,18 +50,21 @@ export default function ApplicationsPage() {
                   </Link>
                   <div className="flex items-center gap-2">
                     <StateBadge state={a.state} />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete"
-                      title="Delete"
-                      disabled={del.isPending}
-                      onClick={() => {
-                        if (confirm("Delete this application and its activity? A running agent is stopped.")) del.mutate(a.id);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {KEEP.has(a.state) ? null : (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete"
+                        title="Delete"
+                        disabled={del.isPending}
+                        onClick={() => {
+                          if (confirm("Delete this application and its activity? A running agent is stopped."))
+                            del.mutate(a.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </li>
               ))}

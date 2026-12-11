@@ -6,6 +6,10 @@ container's virtual display, and drives the fill as a LangGraph graph::
     fill ──waiting_human──▶ pause (interrupt) ──resume──▶ fill
       └──ready_for_review / failed──▶ end            └──cancel──▶ end
 
+A "submit" run (after the user approved the filled form) replays exactly the approved values,
+asks SubmissionGuard to redeem the approval for the resulting hash, and only with the permit it
+returns presses the final submit button (``app.services.submission``).
+
 While a run waits for the user, its browser stays open (so the user can solve a CAPTCHA or
 sign in through the live view, and the agent continues on the same page) for at most
 ``browser_idle_timeout_s``. One run is active at a time per container (one display); others
@@ -31,8 +35,10 @@ from langgraph.types import Command, interrupt
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.browser import actions, engine
+from app.browser import actions, adapters, engine
 from app.browser.engine import FillResult, StepReport
+from app.browser.fields import category_of
+from app.browser.formmodel import observe
 from app.browser.resolve import Context, Drafted, Resolution
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -41,6 +47,7 @@ from app.db.models.applications import (
     AgentEvent,
     AgentRun,
     Application,
+    Approval,
     FormSnapshot,
     HumanIntervention,
 )
@@ -52,11 +59,12 @@ from app.documents.tailor import build_inputs
 from app.llm.gateway import LLMGateway, build_gateway
 from app.matching.taxonomy import get_taxonomy
 from app.services import applications as apps
+from app.services import audit, storage
 from app.services import generated as docs
 from app.services import matching as matching_service
 from app.services import profile as profile_service
 from app.services import questions as question_service
-from app.services import storage
+from app.services import submission as guard
 from app.services.generated import load_facts
 from app.services.keyring import user_cipher
 
@@ -88,6 +96,12 @@ class Session:
     cancelled: bool = False
     idle_deadline: datetime | None = None
     blocked: list[str] = field(default_factory=list)
+    kind: str = "fill"  # fill | submit
+    token: str | None = None  # submit runs: the approval's single-use token, until redeemed
+    approval_id: uuid.UUID | None = None
+    pinned: dict[str, Resolution] | None = None  # submit runs: the approved values
+    # Set once the approval is redeemed: from then on a cancel can't interrupt the submission.
+    committed: bool = False
 
 
 class RunState(TypedDict, total=False):
@@ -104,7 +118,7 @@ async def _db() -> AsyncSession:
 
 
 async def emit(s: Session, level: str, message: str, payload: dict[str, Any]) -> None:
-    if s.cancelled:
+    if s.cancelled and not s.committed:
         raise Cancelled
     async with await _db() as db:
         seq = (
@@ -150,7 +164,7 @@ async def _set_status(
         if app_state and app.current_run_id == s.run_id and app.state != app_state:
             with contextlib.suppress(apps.ApplicationError):
                 await apps.transition(db, app, app_state, "agent", note)
-        if app_state == "ready_for_review" and s.result:
+        if app_state == "ready_for_review" and s.result and s.kind == "fill":
             app.payload_hash = s.result.payload_hash
         await db.commit()
 
@@ -315,6 +329,106 @@ async def _close(s: Session) -> None:
     shutil.rmtree(s.workdir, ignore_errors=True)
 
 
+# ---------- submitting ----------
+
+
+async def _pinned(s: Session, fill_run_id: uuid.UUID) -> dict[str, Resolution]:
+    """The values the user approved, page by page, from the approved fill run."""
+    out: dict[str, Resolution] = {}
+    async with await _db() as db:
+        user = await db.get(User, s.user_id)
+        assert user is not None
+        cipher = await user_cipher(db, user)
+        rows = (
+            await db.execute(select(FormSnapshot).where(FormSnapshot.run_id == fill_run_id))
+        ).scalars()
+        for row in rows:
+            for f in json.loads(cipher.decrypt(row.fields_encrypted, apps.snapshot_aad(row.id))):
+                out[f"{row.step_index}:{f['ref']}"] = Resolution(
+                    ref=f["ref"],
+                    key=f["key"],
+                    category=category_of(f["key"]),
+                    status=f["status"],
+                    value=f.get("value"),
+                    display=f.get("display", ""),
+                    source=f.get("source", "none"),
+                    note=f.get("note", ""),
+                    fact_ids=f.get("fact_ids", []),
+                )
+    return out
+
+
+async def _save_confirmation(s: Session, url: str, index: int) -> None:
+    """A screenshot of what the site showed after submitting (encrypted)."""
+    shot: bytes | None = None
+    with contextlib.suppress(Exception):
+        shot = await s.page.screenshot(full_page=True, type="png")
+    async with await _db() as db:
+        user = await db.get(User, s.user_id)
+        if user is None:
+            return
+        cipher = await user_cipher(db, user)
+        row = FormSnapshot(
+            application_id=s.application_id,
+            run_id=s.run_id,
+            step_index=index,
+            page_url=url[:2000],
+            adapter="confirmation",
+            fields_encrypted="",
+        )
+        db.add(row)
+        await db.flush()
+        row.fields_encrypted = cipher.encrypt("[]", apps.snapshot_aad(row.id))
+        if shot is not None:
+            key = f"{s.user_id}/snapshots/{row.id}.bin"
+            storage.put(key, row.id, shot, cipher)
+            row.screenshot_key = key
+        await db.commit()
+
+
+async def _mark_submitted(s: Session, confirmed: bool | None, text: str) -> None:
+    async with await _db() as db:
+        run = await db.get(AgentRun, s.run_id)
+        app = await db.get(Application, s.application_id)
+        if run is None or app is None:
+            return
+        run.status, run.ended_at = "succeeded", utcnow()
+        app.submitted_at = utcnow()
+        app.submit_confirmed = confirmed
+        app.confirmation_text = text[:2000] or None
+        await apps.transition(db, app, "submitted", "agent", "Submitted with your approval")
+        await audit.record(
+            db,
+            action="application.submitted",
+            actor="agent",
+            user_id=s.user_id,
+            entity_type="application",
+            entity_id=str(app.id),
+            details={"approval_id": str(s.approval_id), "confirmed": confirmed},
+        )
+        await db.commit()
+    if s.approval_id:
+        await guard.finish(s.approval_id, "submitted", text)
+
+
+async def _back_to_review(
+    s: Session, outcome: str, code: str, detail: str, run_status: str = "failed"
+) -> None:
+    """The submission didn't happen: the approved fill is shown for review again, so the user
+    can approve it again (or fill again if the site changed)."""
+    if s.approval_id:
+        await guard.finish(s.approval_id, outcome, detail)
+    await _set_status(s, run_status, "ready_for_review", detail, (code, detail))
+    async with await _db() as db:
+        app = await db.get(Application, s.application_id)
+        fill_run = (
+            await db.execute(select(Approval.fill_run_id).where(Approval.submit_run_id == s.run_id))
+        ).scalar_one_or_none()
+        if app is not None and fill_run is not None and app.current_run_id == s.run_id:
+            app.current_run_id = fill_run
+            await db.commit()
+
+
 # ---------- the graph ----------
 
 
@@ -324,6 +438,7 @@ class Agent:
         self.sessions: dict[uuid.UUID, Session] = {}
         self.active: uuid.UUID | None = None
         self.queue: list[uuid.UUID] = []
+        self.tokens: dict[uuid.UUID, str] = {}  # submit runs waiting in the queue
         builder: StateGraph[RunState] = StateGraph(RunState)
         builder.add_node("fill", self._fill_node)
         builder.add_node("pause", self._pause_node)
@@ -359,11 +474,12 @@ class Agent:
             result = await engine.fill(
                 s.page,
                 s.ctx,
-                gateway=s.gateway,
+                gateway=s.gateway if s.kind == "fill" else None,
                 emit=sink,
                 prior_steps=s.steps,
                 prior_resolutions=s.resolutions,
                 start_index=start,
+                pinned=s.pinned,
             )
         except Cancelled:
             await self._finish_cancelled(s)
@@ -383,14 +499,69 @@ class Agent:
             s.blocked.clear()
         if result.outcome == "waiting_human":
             await self._open_intervention(s, result)
+        elif result.outcome == "ready_for_review" and s.kind == "submit":
+            return {"outcome": await self._submit(s, result)}
         elif result.outcome == "ready_for_review":
             await _set_status(s, "succeeded", "ready_for_review", "Stopped before submitting")
         else:
             await emit(s, "error", result.detail or "The agent stopped.", {"reason": result.reason})
-            await _set_status(
-                s, "failed", "failed", result.detail, (result.reason or "failed", result.detail)
-            )
+            if s.kind == "submit":
+                await _back_to_review(s, "failed", result.reason or "failed", result.detail)
+            else:
+                await _set_status(
+                    s, "failed", "failed", result.detail, (result.reason or "failed", result.detail)
+                )
         return {"outcome": result.outcome}
+
+    async def _submit(self, s: Session, result: FillResult) -> str:
+        """The approved form is filled again: redeem the approval for its hash, then submit."""
+        assert s.approval_id is not None
+        token, s.token = s.token or "", None
+        h = result.payload_hash or ""
+        try:
+            permit = await guard.redeem(s.approval_id, token, h)
+            s.committed = True
+        except guard.GuardError as exc:
+            await emit(s, "warning", f"{exc} Back to your review.", {"reason": exc.reason})
+            await _back_to_review(s, exc.reason, exc.reason, str(exc))
+            return "refused"
+        before = await observe(s.page)
+        adapter = adapters.pick(before)
+        button = adapter.submit_button(before)
+        if button is None:
+            detail = "The submit button disappeared. Nothing was submitted."
+            await emit(s, "warning", detail, {})
+            await _back_to_review(s, "failed", "no_submit", detail)
+            return "refused"
+        await emit(s, "info", f"The form matches what you approved. Pressing “{button.text}”.", {})
+        try:
+            await actions.press_submit(s.page, adapter, button, permit, h)
+        except actions.ActionRefusedError as exc:
+            await emit(s, "warning", str(exc), {})
+            await _back_to_review(s, "failed", "refused", str(exc))
+            return "refused"
+        with contextlib.suppress(Exception):
+            await s.page.wait_for_load_state("load", timeout=10_000)
+        after = await observe(s.page)
+        confirmed, text = adapters.confirmation(before, after)
+        await _save_confirmation(s, after.url, max((st.index for st in s.steps), default=-1) + 1)
+        if confirmed is False:
+            detail = f"The site didn't accept the form ({text}). It was not submitted."
+            await emit(s, "warning", detail, {})
+            await _back_to_review(s, "failed", "site_refused", detail)
+            return "refused"
+        if confirmed:
+            await emit(s, "success", f"Submitted. The site said: “{text[:160]}”", {})
+        else:
+            await emit(
+                s,
+                "warning",
+                "Submitted, but the site showed no confirmation. Check your email or the site "
+                "before applying again.",
+                {},
+            )
+        await _mark_submitted(s, confirmed, text)
+        return "submitted"
 
     async def _open_intervention(self, s: Session, result: FillResult) -> None:
         fields = [
@@ -418,7 +589,7 @@ class Agent:
 
     # ----- commands -----
 
-    async def start(self, run_id: uuid.UUID) -> None:
+    async def start(self, run_id: uuid.UUID, token: str | None = None) -> None:
         async with await _db() as db:
             run = await db.get(AgentRun, run_id)
             if run is None or run.status != "queued":
@@ -426,18 +597,40 @@ class Agent:
             app = await db.get(Application, run.application_id)
             if app is None:
                 return
-            user_id = app.user_id
+            user_id, kind = app.user_id, run.kind
+            approval = (
+                await db.execute(select(Approval).where(Approval.submit_run_id == run_id))
+            ).scalar_one_or_none()
+        if token is not None:
+            self.tokens[run_id] = token
         if self.active is not None and self.active != run_id:
             if run_id not in self.queue:
                 self.queue.append(run_id)
             return
         self.active = run_id
         s = Session(run_id, app.id, user_id, Path(tempfile.mkdtemp(prefix="applyp-run-")))
+        s.kind, s.token = kind, self.tokens.pop(run_id, None)
         self.sessions[run_id] = s
         try:
-            await _set_status(s, "running", None)
-            await emit(s, "info", "Preparing your documents and answers.", {})
+            if kind == "submit":
+                if approval is None or s.token is None:
+                    s.approval_id = approval.id if approval else None
+                    detail = "The approval was lost (the browser restarted). Approve again."
+                    await _back_to_review(s, "expired", "expired", detail)
+                    s.result = FillResult("failed", [], "expired")
+                    await self._after(s)
+                    return
+                s.approval_id = approval.id
+                await _set_status(s, "running", "submitting", "Submitting with your approval")
+                await emit(s, "info", "Filling the form again with exactly what you approved.", {})
+            else:
+                await _set_status(s, "running", None)
+                await emit(s, "info", "Preparing your documents and answers.", {})
             app = await _prepare(s)
+            if approval is not None and kind == "submit":
+                s.pinned = await _pinned(s, approval.fill_run_id)
+                assert s.ctx is not None
+                s.ctx.drafter = None
             await emit(s, "info", "Opening the application form.", {"url": app.apply_url})
             await _open_browser(s, self.pw, app.apply_url)
             await self.graph.ainvoke({"run_id": str(run_id)}, self._config(s))  # type: ignore[arg-type]
@@ -447,7 +640,10 @@ class Agent:
             log.exception("browser.start_failed", run_id=str(run_id))
             with contextlib.suppress(Cancelled):
                 await emit(s, "error", f"Couldn't start: {exc}"[:500], {})
-            await _set_status(s, "failed", "failed", str(exc), ("start_failed", str(exc)))
+            if s.kind == "submit":
+                await _back_to_review(s, "failed", "start_failed", f"Couldn't start: {exc}"[:500])
+            else:
+                await _set_status(s, "failed", "failed", str(exc), ("start_failed", str(exc)))
         await self._after(s)
 
     async def resume(self, run_id: uuid.UUID) -> None:
@@ -456,7 +652,8 @@ class Agent:
             return
         s.idle_deadline = None
         await _resolve_interventions(s, "resumed")
-        await _set_status(s, "running", "filling", "You resumed the agent")
+        state = "submitting" if s.kind == "submit" else "filling"
+        await _set_status(s, "running", state, "You resumed the agent")
         await emit(s, "info", "Resumed. Checking the page again.", {})
         try:
             await self.graph.ainvoke(Command(resume="resume"), self._config(s))  # type: ignore[arg-type]
@@ -467,14 +664,21 @@ class Agent:
     async def cancel(self, run_id: uuid.UUID) -> None:
         if run_id in self.queue:
             self.queue.remove(run_id)
+            self.tokens.pop(run_id, None)
             s = Session(run_id, uuid.uuid4(), uuid.uuid4(), Path(tempfile.gettempdir()))
             async with await _db() as db:
                 run = await db.get(AgentRun, run_id)
                 if run is not None:
-                    s.application_id = run.application_id
+                    s.application_id, s.kind = run.application_id, run.kind
                     app = await db.get(Application, run.application_id)
                     s.user_id = app.user_id if app else s.user_id
-            await _set_status(s, "cancelled", "docs_review", "Cancelled before it started")
+                    approval = (
+                        await db.execute(
+                            select(Approval.id).where(Approval.submit_run_id == run_id)
+                        )
+                    ).scalar_one_or_none()
+                    s.approval_id = approval
+            await self._finish_cancelled(s, before_start=True)
             return
         live = self.sessions.get(run_id)
         if live is None:
@@ -486,12 +690,23 @@ class Agent:
             await self._finish_cancelled(s)
             await self._after(s)
 
-    async def _finish_cancelled(self, s: Session) -> None:
+    async def _finish_cancelled(self, s: Session, before_start: bool = False) -> None:
         await _resolve_interventions(s, "cancelled")
         s.cancelled = False
         with contextlib.suppress(Cancelled):
-            await emit(s, "info", "Cancelled. The browser was closed.", {})
-        await _set_status(s, "cancelled", "docs_review", "Cancelled by you")
+            msg = (
+                "Cancelled before it started."
+                if before_start
+                else "Cancelled. The browser was closed."
+            )
+            await emit(s, "info", msg, {})
+        if s.kind == "submit":
+            # Nothing was submitted: the filled form goes back to review.
+            await _back_to_review(
+                s, "cancelled", "cancelled", "You cancelled the submission.", "cancelled"
+            )
+        else:
+            await _set_status(s, "cancelled", "docs_review", "Cancelled by you")
         s.result = FillResult("failed", s.steps, "cancelled")
 
     async def _after(self, s: Session) -> None:
@@ -514,8 +729,11 @@ class Agent:
                 await _resolve_interventions(s, "expired")
                 with contextlib.suppress(Cancelled):
                     await emit(s, "warning", "Closed the browser after waiting 30 minutes.", {})
-                await _set_status(s, "failed", "failed", "Timed out waiting for you",
-                                  ("expired", "Timed out waiting for you."))  # fmt: skip
+                if s.kind == "submit":
+                    await _back_to_review(s, "expired", "expired", "Timed out waiting for you.")
+                else:
+                    await _set_status(s, "failed", "failed", "Timed out waiting for you",
+                                      ("expired", "Timed out waiting for you."))  # fmt: skip
                 s.result = FillResult("failed", s.steps, "expired")
                 await self._after(s)
 
@@ -535,6 +753,24 @@ async def recover() -> list[uuid.UUID]:
             if app is not None:
                 s.user_id = app.user_id
             await _resolve_interventions(s, "expired")
+            if run.kind == "submit":
+                s.kind = "submit"
+                s.approval_id = (
+                    await db.execute(select(Approval.id).where(Approval.submit_run_id == run.id))
+                ).scalar_one_or_none()
+                if run.status == "running":
+                    # It may have been pressing submit: never retry on its own.
+                    why = (
+                        "The browser restarted while submitting. Check the site (or your email) "
+                        "before trying again."
+                    )
+                    if s.approval_id:
+                        await guard.finish(s.approval_id, "failed", why)
+                    await _set_status(s, "failed", "failed", why, ("restarted", why))
+                else:
+                    why = "The browser restarted before submitting. Approve again."
+                    await _back_to_review(s, "expired", "restarted", why)
+                continue
             why = "The browser restarted. Start the agent again."
             await _set_status(s, "failed", "failed", "The browser restarted", ("restarted", why))
         queued = (
@@ -562,8 +798,12 @@ async def main() -> None:
                 run_id = uuid.UUID(msg["run_id"])
             except (ValueError, KeyError, TypeError):
                 continue
+            cmd = msg.get("cmd", "")
+            if cmd == "submit":
+                asyncio.create_task(agent.start(run_id, token=str(msg.get("token") or "")))
+                continue
             handler = {"start": agent.start, "resume": agent.resume, "cancel": agent.cancel}.get(
-                msg.get("cmd", "")
+                cmd
             )
             if handler is not None:
                 asyncio.create_task(handler(run_id))

@@ -1,13 +1,15 @@
 """Applications: one per job, prepared by the browser agent up to the final submit button.
 
-States (M6; M7 adds approval and submission after ``ready_for_review``)::
+States::
 
-    docs_review ──fill──▶ filling ──▶ ready_for_review
-         ▲                  │  ▲             │
-         │                  ▼  │ resume      │ fill again
-         │             waiting_human ◀───────┘
-         └── cancel ────────┘
-    filling / waiting_human ──▶ failed ──fill──▶ filling
+    docs_review ──fill──▶ filling ──▶ ready_for_review ──approve──▶ approved ──▶ submitting
+         ▲                  │  ▲          │      │  ▲                              │
+         │                  ▼  │ resume   │      │  └── mismatch / expired ────────┤
+         │             waiting_human      │      └──reject──▶ rejected_by_user       ▼
+         └── cancel ────────┘             └──fill again──▶ filling             submitted
+    filling / waiting_human / submitting ──▶ failed ──fill──▶ filling
+
+Submitting is guarded by ``app.services.submission`` (approval token bound to the form's hash).
 
 The browser agent runs in the browser container; it is sent commands over Redis.
 """
@@ -33,6 +35,7 @@ from app.db.models.applications import (
     Application,
     ApplicationAnswer,
     ApplicationStatusHistory,
+    Approval,
     FormSnapshot,
     HumanIntervention,
 )
@@ -50,11 +53,17 @@ CONFIG = Path(__file__).resolve().parents[3] / "config" / "mock_jobs.yaml"
 TRANSITIONS: dict[str, set[str]] = {
     "docs_review": {"filling", "withdrawn"},
     "filling": {"waiting_human", "ready_for_review", "failed", "docs_review", "withdrawn"},
-    "waiting_human": {"filling", "failed", "docs_review", "withdrawn"},
-    "ready_for_review": {"filling", "withdrawn"},
+    "waiting_human": {
+        "filling", "submitting", "failed", "docs_review", "ready_for_review", "withdrawn"
+    },
+    "ready_for_review": {"filling", "approved", "rejected_by_user", "withdrawn"},
+    "approved": {"submitting", "ready_for_review", "failed", "withdrawn"},
+    "submitting": {"submitted", "waiting_human", "ready_for_review", "failed", "withdrawn"},
+    "submitted": set(),
+    "rejected_by_user": {"withdrawn"},
     "failed": {"filling", "docs_review", "withdrawn"},
     "withdrawn": set(),
-}
+}  # fmt: skip
 ACTIVE_RUN = ("queued", "running", "waiting_human")
 
 
@@ -211,14 +220,35 @@ async def open_intervention(db: AsyncSession, run: AgentRun | None) -> HumanInte
     )
 
 
+async def shown_run_id(db: AsyncSession, app: Application) -> uuid.UUID | None:
+    """The run whose pages to show: the current one, or, while a submission hasn't recorded
+    its own pages yet, the fill run the user approved."""
+    run = await current_run(db, app)
+    if run is None:
+        return None
+    if run.kind == "submit":
+        has_pages = (
+            await db.execute(select(FormSnapshot.id).where(FormSnapshot.run_id == run.id).limit(1))
+        ).first()
+        if has_pages is None:
+            approved = (
+                await db.execute(
+                    select(Approval.fill_run_id).where(Approval.submit_run_id == run.id)
+                )
+            ).scalar_one_or_none()
+            return approved or run.id
+    return run.id
+
+
 async def snapshots(db: AsyncSession, user: User, app: Application) -> list[dict[str, Any]]:
-    """The latest run's steps, decrypted."""
-    if app.current_run_id is None:
+    """The shown run's pages, decrypted."""
+    run_id = await shown_run_id(db, app)
+    if run_id is None:
         return []
     rows = (
         await db.execute(
             select(FormSnapshot)
-            .where(FormSnapshot.run_id == app.current_run_id)
+            .where(FormSnapshot.run_id == run_id)
             .order_by(FormSnapshot.step_index)
         )
     ).scalars()
@@ -393,8 +423,16 @@ async def cancel(db: AsyncSession, user: User, app_id: uuid.UUID) -> Application
     return app
 
 
+def deletable(app: Application) -> bool:
+    return app.state not in ("submitted", "submitting", "approved")
+
+
 async def withdraw(db: AsyncSession, user: User, app_id: uuid.UUID) -> None:
     app = await own(db, user.id, app_id)
+    if not deletable(app):
+        raise ApplicationError(
+            "This application was approved for submission or submitted; it stays in your history."
+        )
     run = await current_run(db, app)
     if run is not None and run.status in ACTIVE_RUN:
         await _send("cancel", run.id)

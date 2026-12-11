@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Bot, CheckCircle2, Info, MonitorPlay, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, Info, MonitorPlay, Send, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { useAnswerFields, useCreateApplication, useResumeAgent } from "@/lib/api/hooks";
+import { useAnswerFields, useApprove, useCreateApplication, useReject, useResumeAgent } from "@/lib/api/hooks";
 import type {
   AgentEvent,
   ApplicationDetail,
@@ -33,6 +33,10 @@ const STATE: Record<ApplicationState, { label: string; tone: Tone }> = {
   filling: { label: "Agent filling", tone: "info" },
   waiting_human: { label: "Needs you", tone: "warning" },
   ready_for_review: { label: "Ready for your review", tone: "success" },
+  approved: { label: "Approved, submitting", tone: "info" },
+  submitting: { label: "Submitting", tone: "info" },
+  submitted: { label: "Submitted", tone: "success" },
+  rejected_by_user: { label: "Not submitted", tone: "neutral" },
   failed: { label: "Stopped", tone: "danger" },
   withdrawn: { label: "Withdrawn", tone: "neutral" },
 };
@@ -100,6 +104,21 @@ function AnswerInput({
   onChange: (v: string) => void;
 }) {
   const id = `answer-${field.ref}`;
+  if (field.type === "checkbox") {
+    // Declarations and consent: ticked only because you tick it here (the agent never does).
+    return (
+      <label htmlFor={id} className="flex items-start gap-2 text-sm text-slate-700">
+        <input
+          id={id}
+          type="checkbox"
+          className="mt-0.5 h-4 w-4"
+          checked={value === "yes"}
+          onChange={(e) => onChange(e.target.checked ? "yes" : "")}
+        />
+        <span>I agree (tick this box on the form for me)</span>
+      </label>
+    );
+  }
   if (field.options?.length) {
     return (
       <select
@@ -125,7 +144,7 @@ export function InterventionPanel({ app, intervention }: { app: ApplicationDetai
   const answer = useAnswerFields(app.id);
   const resume = useResumeAgent(app.id);
   const [values, setValues] = useState<Record<string, string>>({});
-  const askable = intervention.fields.filter((f) => f.type !== "file" && f.type !== "checkbox");
+  const askable = intervention.fields.filter((f) => f.type !== "file");
   const filled = askable.filter((f) => values[f.ref]?.trim());
   const error = answer.error ?? resume.error;
 
@@ -147,7 +166,12 @@ export function InterventionPanel({ app, intervention }: { app: ApplicationDetai
             }}
           >
             {askable.map((f) => (
-              <Field key={f.ref} label={`${plainLabel(f.label, f.ref)}${f.required ? " *" : ""}`} hint={f.note || undefined}>
+              <Field
+                key={f.ref}
+                htmlFor={`answer-${f.ref}`}
+                label={`${plainLabel(f.label, f.ref)}${f.required ? " *" : ""}`}
+                hint={f.note || undefined}
+              >
                 <AnswerInput field={f} value={values[f.ref] ?? ""} onChange={(v) => setValues((p) => ({ ...p, [f.ref]: v }))} />
               </Field>
             ))}
@@ -156,14 +180,90 @@ export function InterventionPanel({ app, intervention }: { app: ApplicationDetai
             </Button>
           </form>
         ) : null}
-        {intervention.fields.some((f) => f.type === "file" || f.type === "checkbox") ? (
+        {intervention.fields.some((f) => f.type === "file") ? (
           <p className="text-sm text-slate-600">
-            Uploads and tick boxes (declarations, consent) are yours to do in the live view.
+            The agent uploads only documents you approved. Other uploads are yours to do in the live view.
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={resume.isPending} onClick={() => resume.mutate()}>
             {askable.length ? "I did it in the live view, resume" : "Resume"}
+          </Button>
+        </div>
+        {error ? <Alert tone="danger">{error.message}</Alert> : null}
+      </CardBody>
+    </Card>
+  );
+}
+
+// ---------- review and approval ----------
+
+const OUTCOME: Record<string, string> = {
+  mismatch:
+    "Nothing was submitted: when the agent filled the form again, it didn't match what you approved (the site may have changed). Review it again.",
+  expired: "Nothing was submitted: the approval expired before the browser got to it. Approve again when ready.",
+  invalid: "Nothing was submitted: the approval couldn't be verified. Approve again when ready.",
+  cancelled: "You stopped the submission. Nothing was submitted.",
+  failed: "The submission didn't complete. Check the site before trying again.",
+};
+
+/** The last step before anything is sent: the user reviews every field, then approves this
+ * exact form (its fingerprint) for one submission, or decides not to submit. */
+export function ReviewPanel({ app }: { app: ApplicationDetail }) {
+  const approve = useApprove(app.id);
+  const reject = useReject(app.id);
+  const [reviewed, setReviewed] = useState(false);
+  const gaps = app.required_gaps ?? [];
+  const last = app.approval && app.approval.outcome !== "pending" ? app.approval : null;
+  const error = approve.error ?? reject.error;
+  const docs = Object.keys(app.approved_documents).map((k) => k.replace("_", " "));
+
+  return (
+    <Card className="border-emerald-300">
+      <CardHeader
+        title="Review, then approve or decline"
+        description="The form is filled and the agent stopped before the final submit button. Nothing was sent."
+      />
+      <CardBody className="space-y-4">
+        {last && OUTCOME[last.outcome] ? (
+          <Alert tone="warning">
+            {OUTCOME[last.outcome]}
+            {last.detail ? <span className="block text-xs">{last.detail}</span> : null}
+          </Alert>
+        ) : null}
+        {gaps.length ? (
+          <Alert tone="danger">
+            Required fields are still empty: {gaps.map((g) => plainLabel(g, g)).join(", ")}. Fill the form again and
+            answer them before approving.
+          </Alert>
+        ) : null}
+        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <li>Check every field below, including the ones the agent left empty.</li>
+          <li>Uploads: your approved {docs.join(" and ") || "documents"}.</li>
+          <li>
+            Approving submits exactly this form, once. If anything differs when the agent fills it again, nothing is
+            sent. The approval expires after 5 minutes.
+          </li>
+        </ul>
+        <label className="flex items-start gap-2 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4"
+            checked={reviewed}
+            disabled={Boolean(gaps.length)}
+            onChange={(e) => setReviewed(e.target.checked)}
+          />
+          I reviewed every field and want ApplyP to submit this application for me.
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={!reviewed || Boolean(gaps.length) || !app.payload_hash || approve.isPending}
+            onClick={() => app.payload_hash && approve.mutate(app.payload_hash)}
+          >
+            <Send className="h-4 w-4" /> {approve.isPending ? "Approving…" : "Approve and submit"}
+          </Button>
+          <Button variant="secondary" disabled={reject.isPending} onClick={() => reject.mutate()}>
+            Don&apos;t submit
           </Button>
         </div>
         {error ? <Alert tone="danger">{error.message}</Alert> : null}
@@ -240,8 +340,12 @@ export function Steps({ appId, steps }: { appId: string; steps: FormStep[] }) {
       {steps.map((s) => (
         <Card key={s.step_index}>
           <CardHeader
-            title={`Page ${s.step_index + 1}`}
-            description={`${s.fields.filter((f) => f.status === "filled").length} of ${s.fields.length} fields filled · ${s.adapter} form`}
+            title={s.adapter === "confirmation" ? "After submitting" : `Page ${s.step_index + 1}`}
+            description={
+              s.adapter === "confirmation"
+                ? "The page the site showed after the form was submitted."
+                : `${s.fields.filter((f) => f.status === "filled").length} of ${s.fields.length} fields filled · ${s.adapter} form`
+            }
             action={
               s.has_screenshot ? (
                 <Button variant="ghost" size="sm" onClick={() => setShot(shot === s.step_index ? null : s.step_index)}>
@@ -255,24 +359,30 @@ export function Steps({ appId, steps }: { appId: string; steps: FormStep[] }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={`/api/v1/applications/${appId}/steps/${s.step_index}/screenshot`}
-                alt={`Screenshot of page ${s.step_index + 1} after filling`}
+                alt={
+                  s.adapter === "confirmation"
+                    ? "Screenshot after submitting"
+                    : `Screenshot of page ${s.step_index + 1} after filling`
+                }
                 className="w-full rounded border border-slate-200"
               />
             ) : null}
-            <table className="w-full text-sm">
-              <thead className="sr-only">
-                <tr>
-                  <th>Field</th>
-                  <th>Value</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {s.fields.map((f) => (
-                  <FieldRow key={f.ref} f={f} />
-                ))}
-              </tbody>
-            </table>
+            {s.fields.length ? (
+              <table className="w-full text-sm">
+                <thead className="sr-only">
+                  <tr>
+                    <th>Field</th>
+                    <th>Value</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {s.fields.map((f) => (
+                    <FieldRow key={f.ref} f={f} />
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
           </CardBody>
         </Card>
       ))}

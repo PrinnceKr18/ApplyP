@@ -161,9 +161,10 @@ export default function DashboardPage() {
           <p className="text-sm text-slate-600">
             <Link href="/jobs" className="font-medium text-brand-700 hover:underline">Job Discovery</Link> and{" "}
             <Link href="/matches" className="font-medium text-brand-700 hover:underline">Matches</Link>, tailored
-            resumes and the supervised browser agent (on mock practice sites, stopping before submit) are live.
-            Reviewing and submitting with your approval (M7) is not built yet; it appears greyed out in the sidebar
-            until it is.
+            resumes, the supervised browser agent and{" "}
+            <Link href="/review" className="font-medium text-brand-700 hover:underline">Review &amp; Submit</Link> are
+            live, on the mock practice sites only: nothing is submitted without your explicit approval. Safety &amp;
+            Audit and Settings (M8) appear greyed out in the sidebar until they are built.
           </p>
         </CardBody>
       </Card>

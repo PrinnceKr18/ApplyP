@@ -1,9 +1,9 @@
 """The only things the agent can do to a page.
 
 There is deliberately no general "click": the agent can fill a field, choose an option, attach
-an approved document, and press a button the adapter recognises as *next step*. A button that
-could submit the application can't be pressed here at all: submitting needs the user's
-approval and a single-use token (M7).
+an approved document, tick a box the user ticked, and press a button the adapter recognises as
+*next step*. The final submit button is pressed only by ``press_submit``, which needs a
+``SubmitPermit``: SubmissionGuard issues one only for the user's approval of this exact form.
 
 Every request the browser makes is checked against the allowed hosts; anything else is
 blocked inside the browser, so a page can't lead the agent to another site.
@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from app.browser.adapters import Adapter
 from app.browser.formmodel import Button, FormField
+from app.browser.permit import PermitError, SubmitPermit
 from app.browser.resolve import Resolution
 
 
@@ -66,8 +67,13 @@ async def apply(page: Any, f: FormField, r: Resolution) -> None:
         if opt is None:
             raise ActionRefusedError(f"No option {r.value!r} in {f.label!r}")
         await page.locator(opt.locator).check()
-    elif f.type in ("checkbox", "checkbox_group"):
-        raise ActionRefusedError("The agent never ticks boxes.")
+    elif f.type == "checkbox":
+        # Only a box the user ticked in ApplyP (consent, declarations): never the agent's choice.
+        if r.source != "user" or r.value != "on":
+            raise ActionRefusedError("The agent ticks a box only when you ticked it.")
+        await page.locator(f.locator).check()
+    elif f.type == "checkbox_group":
+        raise ActionRefusedError("The agent never chooses from a group of boxes.")
     else:
         await page.locator(f.locator).fill(r.value)
 
@@ -87,6 +93,8 @@ async def read_back(page: Any, f: FormField) -> str:
         )
     if f.type == "select":
         return str(await loc.evaluate("el => el.value"))
+    if f.type == "checkbox":
+        return "on" if await loc.is_checked() else ""
     return str(await loc.input_value())
 
 
@@ -95,5 +103,21 @@ async def press_next(page: Any, adapter: Adapter, b: Button) -> None:
         raise ActionRefusedError(
             f"“{b.text}” may submit the application; the agent can't press it."
         )
+    await page.locator(b.locator).click()
+    await page.wait_for_load_state("domcontentloaded")
+
+
+async def press_submit(
+    page: Any, adapter: Adapter, b: Button, permit: SubmitPermit, payload_hash: str
+) -> None:
+    """Press the final submit button: only with a permit for this form's hash, once."""
+    if not isinstance(permit, SubmitPermit):
+        raise ActionRefusedError("Submitting needs your approval.")
+    if not adapter.is_final_submit(b):
+        raise ActionRefusedError(f"“{b.text}” isn't the form's submit button.")
+    try:
+        permit.consume(payload_hash)
+    except PermitError as exc:
+        raise ActionRefusedError(str(exc)) from exc
     await page.locator(b.locator).click()
     await page.wait_for_load_state("domcontentloaded")

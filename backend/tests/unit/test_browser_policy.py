@@ -142,11 +142,34 @@ async def test_sensitive_fields_are_never_filled_by_the_agent(key: str) -> None:
     assert (r.status, r.value, r.source) == ("filled", "f", "user")
 
 
-async def test_consent_boxes_are_always_left_for_the_user() -> None:
-    ctx = Context(profile=PROFILE, user_answers={"consent": "yes"})
+async def test_consent_boxes_are_ticked_only_by_the_users_own_choice() -> None:
+    nobody = Context(profile=PROFILE)
     for key in ("consent_data", "declaration"):
-        r = await resolve(_f("I agree", "checkbox", name="consent"), key, ctx)
+        r = await resolve(_f("I agree", "checkbox", name="consent"), key, nobody)
         assert r.status == "left_for_user" and r.value is None
+        r = await resolve(_f("I agree", "checkbox", name="consent", required=True), key, nobody)
+        assert r.status == "needs_user" and r.value is None  # pauses to ask
+    ticked = Context(profile=PROFILE, user_answers={"consent": "yes"})
+    r = await resolve(
+        _f("I agree", "checkbox", name="consent", required=True), "declaration", ticked
+    )
+    assert (r.status, r.value, r.source) == ("filled", "on", "user")
+    declined = Context(profile=PROFILE, user_answers={"consent": "no"})
+    r = await resolve(
+        _f("I agree", "checkbox", name="consent", required=True), "declaration", declined
+    )
+    assert r.status == "needs_user" and r.value is None
+
+
+async def test_the_agent_cannot_tick_a_box_on_its_own() -> None:
+    from app.browser import actions
+    from app.browser.resolve import Resolution
+
+    box = _f("I agree", "checkbox", name="consent")
+    for source in ("profile", "ai", "answer_bank", "none"):
+        r = Resolution(box.ref, "consent_data", "consent", "filled", "on", source=source)  # type: ignore[arg-type]
+        with pytest.raises(actions.ActionRefusedError):
+            await actions.apply(None, box, r)
 
 
 async def test_salary_and_notice_come_only_from_the_answer_bank() -> None:

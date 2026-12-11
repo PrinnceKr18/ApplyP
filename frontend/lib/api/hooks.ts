@@ -396,7 +396,7 @@ export function useDeleteAnswer() {
 
 // ---------- applications and the browser agent (M6) ----------
 
-const AGENT_BUSY = new Set(["filling", "waiting_human"]);
+const AGENT_BUSY = new Set(["filling", "waiting_human", "approved", "submitting"]);
 
 export function useMockJobs() {
   return useQuery({ queryKey: ["applications", "mocks"], queryFn: () => api<MockJob[]>("/applications/mock-jobs") });
@@ -451,6 +451,17 @@ export function useResumeAgent(id: string) {
 
 export function useCancelAgent(id: string) {
   return useApplicationMutation(() => api<ApplicationDetail>(`/applications/${id}/cancel`, { method: "POST" }));
+}
+
+/** Approve the reviewed form (bound to its fingerprint) for one submission. */
+export function useApprove(id: string) {
+  return useApplicationMutation((payload_hash: string) =>
+    api<ApplicationDetail>(`/applications/${id}/approve`, { json: { payload_hash, confirm: true } }),
+  );
+}
+
+export function useReject(id: string) {
+  return useApplicationMutation(() => api<ApplicationDetail>(`/applications/${id}/reject`, { method: "POST" }));
 }
 
 export function useAnswerFields(id: string) {

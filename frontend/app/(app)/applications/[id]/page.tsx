@@ -4,7 +4,7 @@ import { ArrowLeft, Bot, Square } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import { Activity, InterventionPanel, LiveView, StateBadge, Steps } from "@/components/applications";
+import { Activity, InterventionPanel, LiveView, ReviewPanel, StateBadge, Steps } from "@/components/applications";
 import { GenerateButtons } from "@/components/studio";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,8 @@ export default function ApplicationPage() {
   if (q.isPending) return <Spinner />;
   if (q.isError) return <Alert tone="danger">{q.error.message}</Alert>;
   const a = q.data;
-  const working = a.state === "filling" || a.state === "waiting_human";
+  const working = ["filling", "waiting_human", "approved", "submitting"].includes(a.state);
+  const canFill = ["docs_review", "ready_for_review", "failed"].includes(a.state);
   const hasResume = Boolean(a.approved_documents.resume);
   const runError = a.run?.status === "failed" ? a.run.error_detail : null;
 
@@ -45,11 +46,11 @@ export default function ApplicationPage() {
             <Button variant="secondary" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
               <Square className="h-4 w-4" /> Stop the agent
             </Button>
-          ) : (
+          ) : canFill ? (
             <Button size="sm" disabled={!hasResume || fill.isPending} onClick={() => fill.mutate()}>
               <Bot className="h-4 w-4" /> {a.run ? "Fill again" : "Let the agent fill the form"}
             </Button>
-          )}
+          ) : null}
         </div>
       </header>
 
@@ -66,11 +67,26 @@ export default function ApplicationPage() {
         </Card>
       ) : null}
 
-      {a.state === "ready_for_review" ? (
-        <Alert tone="success">
-          The form is filled and the agent stopped before the final submit button. Nothing was sent. Review every field
-          below. Submitting with your approval arrives in the next milestone (M7).
+      {a.state === "ready_for_review" ? <ReviewPanel app={a} /> : null}
+      {a.state === "approved" || a.state === "submitting" ? (
+        <Alert>
+          You approved this form. The agent is filling it again with exactly the values you approved and submits it
+          only if everything matches. You can still stop it until it presses submit.
         </Alert>
+      ) : null}
+      {a.state === "submitted" ? (
+        <Alert tone={a.submit_confirmed === false ? "warning" : "success"}>
+          {a.submit_confirmed === false
+            ? "Submitted, but the site didn't show a clear confirmation. Check the page after submitting, below."
+            : "Submitted with your approval."}
+          {a.submitted_at ? ` ${new Date(a.submitted_at).toLocaleString("en-IN")}.` : null}
+          {a.confirmation_text ? (
+            <span className="mt-1 block text-xs">The site said: “{a.confirmation_text}”</span>
+          ) : null}
+        </Alert>
+      ) : null}
+      {a.state === "rejected_by_user" ? (
+        <Alert>You decided not to submit this application. Nothing was sent.</Alert>
       ) : null}
       {a.run?.status === "queued" ? (
         <Alert>

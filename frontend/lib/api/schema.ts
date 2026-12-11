@@ -693,6 +693,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/{app_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Approve the filled form you reviewed (by its hash): the agent fills it again with exactly
+         *     these values and submits it only if nothing changed. Valid for a few minutes, once.
+         */
+        post: operations["approve_api_v1_applications__app_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{app_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Decide not to submit. The application is closed; nothing is sent.
+         */
+        post: operations["reject_api_v1_applications__app_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications/{app_id}/resume": {
         parameters: {
             query?: never;
@@ -905,7 +946,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "docs_review" | "filling" | "waiting_human" | "ready_for_review" | "failed" | "withdrawn";
+            state: "docs_review" | "filling" | "waiting_human" | "ready_for_review" | "approved" | "submitting" | "submitted" | "rejected_by_user" | "failed" | "withdrawn";
             /**
              * Updated At
              * Format: date-time
@@ -935,6 +976,26 @@ export interface components {
              * @description Whether the live browser view is open for this run.
              */
             live_view: boolean;
+            /**
+             * Required Gaps
+             * @description Required fields the form would be sent without.
+             */
+            required_gaps?: string[];
+            approval?: components["schemas"]["ApprovalOut"] | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /**
+             * Submit Confirmed
+             * @description Whether the site showed a confirmation after submitting.
+             */
+            submit_confirmed?: boolean | null;
+            /** Confirmation Text */
+            confirmation_text?: string | null;
+            /**
+             * Deletable
+             * @default true
+             */
+            deletable: boolean;
         };
         /** ApplicationSummary */
         ApplicationSummary: {
@@ -953,12 +1014,55 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "docs_review" | "filling" | "waiting_human" | "ready_for_review" | "failed" | "withdrawn";
+            state: "docs_review" | "filling" | "waiting_human" | "ready_for_review" | "approved" | "submitting" | "submitted" | "rejected_by_user" | "failed" | "withdrawn";
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ApprovalOut */
+        ApprovalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Payload Hash */
+            payload_hash: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Redeemed At */
+            redeemed_at: string | null;
+            /**
+             * Outcome
+             * @description pending | submitted | mismatch | expired | invalid | cancelled | failed
+             */
+            outcome: string;
+            /** Detail */
+            detail: string;
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Payload Hash
+             * @description The hash of the form you reviewed.
+             */
+            payload_hash: string;
+            /**
+             * Confirm
+             * @description You reviewed every field and want ApplyP to submit this form.
+             * @constant
+             */
+            confirm: true;
         };
         /** Body_upload_resume_api_v1_documents_resume_post */
         Body_upload_resume_api_v1_documents_resume_post: {
@@ -3499,6 +3603,72 @@ export interface operations {
                 "application/json": components["schemas"]["AnswersIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_v1_applications__app_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_applications__app_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
