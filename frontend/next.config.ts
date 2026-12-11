@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/api/v1/:path*", destination: `${API_ORIGIN}/api/v1/:path*` }];
   },
   async headers() {
+    // These apply to the app's own pages. Responses proxied from the API keep the API's
+    // headers: the live browser view (noVNC) sets SAMEORIGIN so the application page can frame it.
     return [
       {
         source: "/:path*",

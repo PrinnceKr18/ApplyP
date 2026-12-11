@@ -160,9 +160,10 @@ export default function DashboardPage() {
         <CardBody>
           <p className="text-sm text-slate-600">
             <Link href="/jobs" className="font-medium text-brand-700 hover:underline">Job Discovery</Link> and{" "}
-            <Link href="/matches" className="font-medium text-brand-700 hover:underline">Matches</Link> are live.
-            Tailored resumes (M5) and the supervised browser agent with its review queue (M6) are not built yet. They
-            appear greyed out in the sidebar until they are.
+            <Link href="/matches" className="font-medium text-brand-700 hover:underline">Matches</Link>, tailored
+            resumes and the supervised browser agent (on mock practice sites, stopping before submit) are live.
+            Reviewing and submitting with your approval (M7) is not built yet; it appears greyed out in the sidebar
+            until it is.
           </p>
         </CardBody>
       </Card>

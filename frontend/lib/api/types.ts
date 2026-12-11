@@ -109,3 +109,16 @@ export type ResumeContent = {
 };
 export type LetterContent = { greeting: string; paragraphs: CitedLine[][]; closing: string };
 export type Violation = { round: number; section: string; text: string; problems: string[] };
+
+// ---------- applications and the browser agent (M6) ----------
+export type MockJob = S["MockJobOut"];
+export type ApplicationState = S["ApplicationSummary"]["state"];
+export type ApplicationSummary = S["ApplicationSummary"];
+export type ApplicationDetail = S["ApplicationDetail"];
+export type AgentRun = S["AgentRunOut"];
+export type Intervention = S["InterventionOut"];
+export type InterventionField = S["InterventionField"];
+export type FormStep = S["StepOut"];
+export type StepField = S["StepField"];
+export type AgentEvent = S["EventOut"];
+export type FieldAnswer = S["FieldAnswer"];

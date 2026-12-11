@@ -1,0 +1,111 @@
+"use client";
+
+import { ArrowLeft, Bot, Square } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+
+import { Activity, InterventionPanel, LiveView, StateBadge, Steps } from "@/components/applications";
+import { GenerateButtons } from "@/components/studio";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
+import { useActivity, useApplication, useCancelAgent, useFill } from "@/lib/api/hooks";
+
+export default function ApplicationPage() {
+  const { id } = useParams<{ id: string }>();
+  const q = useApplication(id);
+  const events = useActivity(id);
+  const fill = useFill(id);
+  const cancel = useCancelAgent(id);
+
+  if (q.isPending) return <Spinner />;
+  if (q.isError) return <Alert tone="danger">{q.error.message}</Alert>;
+  const a = q.data;
+  const working = a.state === "filling" || a.state === "waiting_human";
+  const hasResume = Boolean(a.approved_documents.resume);
+  const runError = a.run?.status === "failed" ? a.run.error_detail : null;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <Link href="/applications" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="h-4 w-4" /> Applications
+      </Link>
+
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{a.job_title}</h1>
+          <p className="text-sm text-slate-500">
+            {a.company} · <span className="break-all">{a.apply_url}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <StateBadge state={a.state} />
+          {working ? (
+            <Button variant="secondary" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+              <Square className="h-4 w-4" /> Stop the agent
+            </Button>
+          ) : (
+            <Button size="sm" disabled={!hasResume || fill.isPending} onClick={() => fill.mutate()}>
+              <Bot className="h-4 w-4" /> {a.run ? "Fill again" : "Let the agent fill the form"}
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {fill.error ? <Alert tone="danger">{fill.error.message}</Alert> : null}
+      {cancel.error ? <Alert tone="danger">{cancel.error.message}</Alert> : null}
+
+      {!hasResume ? (
+        <Card>
+          <CardHeader
+            title="First, approve a resume for this job"
+            description="The agent uploads only documents you approved. Tailor a resume (and, if you like, a cover letter), review it, approve it, then come back here."
+          />
+          <CardBody>{a.job_id ? <GenerateButtons jobId={a.job_id} /> : null}</CardBody>
+        </Card>
+      ) : null}
+
+      {a.state === "ready_for_review" ? (
+        <Alert tone="success">
+          The form is filled and the agent stopped before the final submit button. Nothing was sent. Review every field
+          below. Submitting with your approval arrives in the next milestone (M7).
+        </Alert>
+      ) : null}
+      {a.run?.status === "queued" ? (
+        <Alert>
+          Waiting for the browser. It runs one application at a time, and starts this one as soon as the current one
+          finishes, is stopped, or times out after 30 minutes waiting for its owner.
+        </Alert>
+      ) : null}
+      {a.state === "failed" && runError ? <Alert tone="danger">{runError}</Alert> : null}
+      {a.state === "docs_review" && a.run?.status === "cancelled" ? <Alert>You stopped the agent.</Alert> : null}
+
+      {a.intervention && a.state === "waiting_human" ? <InterventionPanel app={a} intervention={a.intervention} /> : null}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-6">
+          {a.live_view ? <LiveView appId={a.id} /> : null}
+          {a.steps.length ? <Steps appId={a.id} steps={a.steps} /> : null}
+          {!a.live_view && !a.steps.length && hasResume ? (
+            <Alert>
+              When you start the agent you can watch it here, live. It fills only from your profile, your approved
+              documents and your answers, and never touches legal, demographic or salary questions on its own.
+            </Alert>
+          ) : null}
+        </div>
+        <Card className="h-fit">
+          <CardHeader title="Activity" />
+          <CardBody>
+            <Activity events={events} />
+          </CardBody>
+        </Card>
+      </div>
+      {a.payload_hash ? (
+        <p className="text-xs text-slate-400">
+          Filled values fingerprint (SHA-256): <code className="break-all">{a.payload_hash}</code>
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nimbus Analytics - Data Analyst (mock)</title>
+<link rel="stylesheet" href="/mock.css">
+</head>
+<body>
+<p class="fixture">ApplyP test fixture: Nimbus Analytics is a fictional company and this is not a real job.</p>
+<div class="content-wrapper posting-page">
+  <div class="posting-headline">
+    <h2>Data Analyst (Fresher)</h2>
+    <div class="posting-categories">Pune · Analytics · Full-time</div>
+  </div>
+  <div class="section-wrapper application-page">
+    <form id="application-form" class="application-form" action="/not-submitted.html" method="get" enctype="multipart/form-data">
+      <div class="section application-form">
+        <h4>Submit your application</h4>
+        <ul>
+          <li class="application-question resume">
+            <label for="resume-upload-input"><div class="application-label">Resume/CV<span class="required">✱</span></div></label>
+            <input type="file" id="resume-upload-input" name="resume" required>
+          </li>
+          <li class="application-question">
+            <label><div class="application-label">Full name<span class="required">✱</span></div>
+              <div class="application-field"><input type="text" name="name" required></div></label>
+          </li>
+          <li class="application-question">
+            <label><div class="application-label">Email<span class="required">✱</span></div>
+              <div class="application-field"><input type="email" name="email" required></div></label>
+          </li>
+          <li class="application-question">
+            <label><div class="application-label">Phone</div>
+              <div class="application-field"><input type="tel" name="phone"></div></label>
+          </li>
+          <li class="application-question">
+            <label><div class="application-label">Current location</div>
+              <div class="application-field"><input type="text" name="location"></div></label>
+          </li>
+          <li class="application-question">
+            <label><div class="application-label">Current company</div>
+              <div class="application-field"><input type="text" name="org"></div></label>
+          </li>
+        </ul>
+      </div>
+      <div class="section application-form">
+        <h4>Links</h4>
+        <ul>
+          <li class="application-question"><label><div class="application-label">LinkedIn URL</div>
+            <div class="application-field"><input type="text" name="urls[LinkedIn]"></div></label></li>
+          <li class="application-question"><label><div class="application-label">GitHub URL</div>
+            <div class="application-field"><input type="text" name="urls[GitHub]"></div></label></li>
+          <li class="application-question"><label><div class="application-label">Portfolio URL</div>
+            <div class="application-field"><input type="text" name="urls[Portfolio]"></div></label></li>
+        </ul>
+      </div>
+      <div class="section application-form">
+        <h4>Questions</h4>
+        <ul>
+          <li class="application-question custom-question">
+            <label><div class="application-label">Describe a data project you are proud of.<span class="required">✱</span></div>
+              <div class="application-field"><textarea name="cards[a1b2][field0]" required></textarea></div></label>
+          </li>
+          <li class="application-question custom-question">
+            <label><div class="application-label">Expected CTC (in LPA)</div>
+              <div class="application-field"><input type="text" name="cards[a1b2][field1]"></div></label>
+          </li>
+          <li class="application-question custom-question">
+            <div class="application-label">Are you willing to relocate to Pune?</div>
+            <div class="application-field">
+              <label><input type="radio" name="cards[a1b2][field2]" value="Yes"> Yes</label>
+              <label><input type="radio" name="cards[a1b2][field2]" value="No"> No</label>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <label><div class="application-label">Year of graduation</div>
+              <div class="application-field">
+                <select name="cards[a1b2][field3]">
+                  <option value="">Select...</option>
+                  <option>2024</option><option>2025</option><option>2026</option><option>2027</option>
+                </select></div></label>
+          </li>
+        </ul>
+      </div>
+      <div class="section application-form">
+        <h4>Additional information</h4>
+        <textarea name="comments" placeholder="Add a cover letter or anything else you want to share."></textarea>
+      </div>
+      <div class="section application-form eeo-section">
+        <h4>Diversity survey (optional)</h4>
+        <ul>
+          <li class="application-question"><label><div class="application-label">Gender</div>
+            <div class="application-field"><select name="eeo[gender]"><option value="">Select...</option><option>Male</option><option>Female</option><option>Non-binary</option><option>Decline to self-identify</option></select></div></label></li>
+          <li class="application-question"><label><div class="application-label">Age range</div>
+            <div class="application-field"><select name="eeo[age]"><option value="">Select...</option><option>18-24</option><option>25-34</option><option>35+</option></select></div></label></li>
+        </ul>
+      </div>
+      <div class="section">
+        <button type="submit" class="template-btn-submit" data-qa="btn-submit">Submit application</button>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

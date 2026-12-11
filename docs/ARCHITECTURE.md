@@ -496,6 +496,50 @@ open(apply_url) ─▶ detect blockers ─▶ adapter.locate_form()
 - **Screenshot and vision fallback**: **post-MVP.** The MVP relies on DOM and the
   accessibility tree and hands over to a human when they are not enough.
 
+**As built in M6 (2026-12-07):** `backend/app/browser/` (`observe.js` + `formmodel` observe,
+`fields` + `mapping` map, `resolve` resolves, `actions` acts and fences, `engine` runs the
+loop, `blockers`, `adapters`, `service`), `backend/app/services/applications.py`, the
+`browser` and `mock-sites` containers. Differences from the design above:
+- **Mock sites only.** The browser context routes every request through a host fence
+  (`APPLYP_BROWSER_ALLOWED_HOSTS`, default `mock-sites`); an application can be created only
+  for a job whose apply URL is on an allowed host. Real employers' sites come after M7.
+- **No submit at all in M6.** `actions.py` exposes fill, select, check a radio, set files, and
+  press a button that the adapter classifies as "next" and *not* as final submit (a broad
+  pattern: submit, apply, send, finish, confirm, sign in, …, or `type=submit` without a next
+  label). Checkboxes are never ticked by the agent. M7 adds the SubmissionGuard token.
+- **The agent runs as a long-lived asyncio service**, not a Celery task: it keeps a run's
+  browser open while the run waits for the user (CAPTCHA, sign-in, answers), which a Celery
+  task could not do without holding a worker. Commands (`start`, `resume`, `cancel`) arrive on
+  the Redis list `browser:commands`. Each run is a LangGraph graph (`fill → pause → fill`,
+  `interrupt()` for the pause) with an in-memory checkpointer: the browser page *is* the
+  state, so a checkpoint could not outlive the process anyway. On restart, runs the old process
+  held are marked failed ("start again"), never silently resumed; queued runs are picked up.
+- **The "prepare" graph (moved here from M5)** is the run graph above, minus document writing:
+  the agent may upload only documents the user approved, so tailoring stays a step the user
+  starts and approves before the run; the run prepares (renders approved documents, loads
+  answers), fills, and pauses. The Postgres checkpointer of §3 is not used yet (see above); M7
+  adds the approval and submit nodes.
+- **One run at a time per browser container** (one virtual display, one live view); others
+  queue. Paused runs close after `browser_idle_timeout_s` (30 min). Scaling is more
+  containers, per §12.1.
+- **Sensitive answers never come from the answer bank** (stricter than the table above): work
+  authorization, visa, legal, EEO and category fields are filled only from the answer the user
+  gives for that application. Salary, notice, start date, relocation and years of experience
+  come from the bank or the user, never from the AI.
+- **Field mapping**: ~45 canonical keys (`backend/app/browser/fields.py`); the rule layer
+  reaches 100% on the 70 labelled mock-form fields (`evals/forms/`), so the LLM classifier
+  (constrained to the keys, confidence ≥ 0.8) is a fallback for unseen labels.
+- **Live view**: Xvfb + x11vnc + websockify in the browser container; the API proxies the noVNC
+  page and WebSocket only to the run's owner (session cookie + Origin check) and only while the
+  run is running or waiting. Port 6080 is not published.
+- **Records**: `applications`, `agent_runs`, `agent_events` (the activity feed, streamed over
+  SSE), `form_snapshots` (per page: fields, values, sources, encrypted; a screenshot, encrypted),
+  `human_interventions`, `application_answers` (encrypted), `application_status_history`
+  (migration 0008). A SHA-256 `payload_hash` over the filled values (files by content) is stored
+  when the agent stops before submit, for M7's approval to bind to.
+- On this development machine Playwright's Chromium runs only in Docker (the browser image);
+  the eval and browser tests are run there.
+
 ### 6.6 Question Intelligence (Question Agent)
 `classify → retrieve → draft → validate → decide`
 - Categories: motivation, suitability, project experience, salary,

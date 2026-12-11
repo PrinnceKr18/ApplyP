@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Robotics - Graduate Engineer Trainee (mock)</title>
+<link rel="stylesheet" href="/mock.css">
+</head>
+<body>
+<p class="fixture">ApplyP test fixture: Orbit Robotics is a fictional company and this is not a real job.</p>
+<h1>Graduate Engineer Trainee</h1>
+<form id="gt-form" action="/not-submitted.html" method="get">
+  <h2>Your details</h2>
+  <input type="text" name="f_001" aria-label="Given name" required>
+  <input type="text" name="f_002" aria-label="Surname" required>
+  <input type="email" name="f_003" placeholder="Work or personal email">
+  <span id="ph-label">Contact number</span>
+  <input type="tel" name="f_004" aria-labelledby="ph-label">
+  <label>Website or portfolio <input type="url" name="f_005"></label>
+  <label for="f_006">LinkedIn</label>
+  <input type="text" id="f_006" name="f_006">
+  <label for="f_007">Branch / specialisation</label>
+  <input type="text" id="f_007" name="f_007">
+  <label for="f_008">Graduating in</label>
+  <input type="text" id="f_008" name="f_008" placeholder="Year">
+
+  <h2>A few questions</h2>
+  <label for="f_009">What interests you about robotics?</label>
+  <textarea id="f_009" name="f_009" rows="3"></textarea>
+  <label for="f_010">Which cricket team do you support?</label>
+  <input type="text" id="f_010" name="f_010">
+  <fieldset>
+    <legend>Do you have a criminal record?</legend>
+    <label><input type="radio" name="f_011" value="y"> Yes</label>
+    <label><input type="radio" name="f_011" value="n"> No</label>
+  </fieldset>
+  <fieldset>
+    <legend>Pronouns</legend>
+    <label><input type="checkbox" name="f_012" value="he"> he/him</label>
+    <label><input type="checkbox" name="f_012" value="she"> she/her</label>
+    <label><input type="checkbox" name="f_012" value="they"> they/them</label>
+  </fieldset>
+  <label for="f_013">Earliest date you can join</label>
+  <input type="text" id="f_013" name="f_013">
+  <label for="f_014">Cover letter</label>
+  <input type="file" id="f_014" name="f_014">
+  <input type="hidden" name="csrf" value="mock">
+  <button type="submit">Send application</button>
+</form>
+</body>
+</html>

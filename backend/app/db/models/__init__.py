@@ -1,6 +1,15 @@
 """ORM models. Import every model module here so Alembic autogenerate can see it."""
 
 from app.db.base import Base
+from app.db.models.applications import (
+    AgentEvent,
+    AgentRun,
+    Application,
+    ApplicationAnswer,
+    ApplicationStatusHistory,
+    FormSnapshot,
+    HumanIntervention,
+)
 from app.db.models.audit import AuditLog
 from app.db.models.document import Document, ResumeDraft
 from app.db.models.generated import AnswerBankEntry, GeneratedDocument
@@ -10,6 +19,13 @@ from app.db.models.profile import CandidateProfileRow, ProfileFact
 from app.db.models.user import User, UserRole, UserSession
 
 __all__ = [
+    "AgentEvent",
+    "AgentRun",
+    "Application",
+    "ApplicationAnswer",
+    "ApplicationStatusHistory",
+    "FormSnapshot",
+    "HumanIntervention",
     "AnswerBankEntry",
     "AuditLog",
     "Base",

@@ -23,6 +23,12 @@ x-backend-env: &backend-env
   APPLYP_EMBEDDING_CACHE_DIR: /app/.models
   APPLYP_RECOMMENDATION_CANDIDATES: ${APPLYP_RECOMMENDATION_CANDIDATES:-200}
   APPLYP_LLM_EXTRACTIONS_PER_REFRESH: ${APPLYP_LLM_EXTRACTIONS_PER_REFRESH:-25}
+  # Pages allowed to open the live browser view's WebSocket (the web app's own address).
+  APPLYP_CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+  # The browser agent may open only these hosts: the fictional mock application sites.
+  APPLYP_BROWSER_ALLOWED_HOSTS: '["mock-sites"]'
+  APPLYP_MOCK_SITES_URL: http://mock-sites:8090
+  APPLYP_BROWSER_LIVE_URL: http://browser:6080
 
 services:
   postgres:
@@ -103,6 +109,30 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+
+  mock-sites:
+    # Fictional application forms (and CAPTCHA / login / OTP pages) the browser agent practises
+    # on. Reachable only inside this network; nothing on them submits anywhere.
+    image: python:3.12-slim
+    command: ["python", "-m", "http.server", "8090", "--directory", "/sites"]
+    volumes: ["../mock-sites:/sites:ro"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  browser:
+    # The browser agent: Chromium on a virtual display. Its live view (noVNC on 6080) is not
+    # published; the API proxies it to the signed-in owner of the run.
+    build: { context: .., dockerfile: infra/docker/browser.Dockerfile }
+    environment: *backend-env
+    volumes: [filestore:/app/storage]
+    shm_size: 512m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mock-sites: { condition: service_healthy }
 
   web:
     build:

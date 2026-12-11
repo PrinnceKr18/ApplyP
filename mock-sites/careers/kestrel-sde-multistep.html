@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kestrel Fintech careers - Software Development Engineer (mock)</title>
+<link rel="stylesheet" href="/mock.css">
+</head>
+<body>
+<p class="fixture">ApplyP test fixture: Kestrel Fintech is a fictional company and this is not a real job.</p>
+<h1>Software Development Engineer I</h1>
+<p>Kestrel Fintech · Hyderabad · 0-1 years</p>
+<form id="careers-form" action="/not-submitted.html" method="get" novalidate>
+  <p id="step-indicator" aria-live="polite">Step 1 of 3</p>
+
+  <section class="step" data-step="1">
+    <h2>Personal details</h2>
+    <label for="fullName">Full name <span class="req">*</span></label>
+    <input id="fullName" name="fullName" type="text" required>
+    <label for="emailAddr">Email address <span class="req">*</span></label>
+    <input id="emailAddr" name="emailAddr" type="email" required>
+    <label for="mobile">Mobile number <span class="req">*</span></label>
+    <input id="mobile" name="mobile" type="tel" required>
+    <p class="help" id="mobile-help">10-digit Indian mobile number</p>
+    <label for="city">Current city</label>
+    <input id="city" name="city" type="text">
+    <label for="dob">Date of birth</label>
+    <input id="dob" name="dob" type="text" placeholder="DD/MM/YYYY">
+    <p class="error" id="err-1" role="alert" hidden></p>
+    <button type="button" class="next" data-next="2">Next</button>
+  </section>
+
+  <section class="step" data-step="2" hidden>
+    <h2>Education and experience</h2>
+    <label for="qualification">Highest qualification <span class="req">*</span></label>
+    <select id="qualification" name="qualification" required>
+      <option value="">Select</option>
+      <option value="btech">B.Tech / B.E.</option>
+      <option value="bsc">B.Sc</option>
+      <option value="bca">BCA</option>
+      <option value="mtech">M.Tech / M.E.</option>
+      <option value="mca">MCA</option>
+    </select>
+    <label for="college">College / University</label>
+    <input id="college" name="college" type="text">
+    <label for="cgpa">CGPA (out of 10)</label>
+    <input id="cgpa" name="cgpa" type="text">
+    <label for="passout">Year of passing</label>
+    <input id="passout" name="passout" type="number">
+    <label for="exp">Total experience (years)</label>
+    <input id="exp" name="exp" type="number">
+    <label for="currentCtc">Current CTC (LPA)</label>
+    <input id="currentCtc" name="currentCtc" type="text">
+    <label for="expectedCtc">Expected CTC (LPA) <span class="req">*</span></label>
+    <input id="expectedCtc" name="expectedCtc" type="text" required>
+    <label for="notice">Notice period</label>
+    <select id="notice" name="notice">
+      <option value="">Select</option>
+      <option>Immediate</option><option>15 days</option><option>30 days</option><option>60 days</option><option>90 days</option>
+    </select>
+    <fieldset>
+      <legend>Are you open to working from our Hyderabad office?</legend>
+      <label><input type="radio" name="relocate" value="yes"> Yes</label>
+      <label><input type="radio" name="relocate" value="no"> No</label>
+    </fieldset>
+    <button type="button" class="back" data-next="1">Back</button>
+    <button type="button" class="next" data-next="3">Save and continue</button>
+  </section>
+
+  <section class="step" data-step="3" hidden>
+    <h2>About you</h2>
+    <label for="skills">Key skills (comma separated)</label>
+    <input id="skills" name="skills" type="text">
+    <label for="project">Tell us about a project you built and your role in it <span class="req">*</span></label>
+    <textarea id="project" name="project" rows="5" required></textarea>
+    <label for="resumeFile">Upload resume (PDF) <span class="req">*</span></label>
+    <input id="resumeFile" name="resumeFile" type="file" accept=".pdf" required>
+    <label for="category">Category</label>
+    <select id="category" name="category">
+      <option value="">Select</option><option>General</option><option>OBC</option><option>SC</option><option>ST</option><option>EWS</option>
+    </select>
+    <label><input type="checkbox" id="declaration" name="declaration"> I declare that the information given above is true to the best of my knowledge. <span class="req">*</span></label>
+    <button type="button" class="back" data-next="2">Back</button>
+    <button type="submit" id="final-submit">Submit</button>
+  </section>
+</form>
+<script>
+  const steps = document.querySelectorAll(".step");
+  function show(n) {
+    steps.forEach((s) => (s.hidden = s.dataset.step !== String(n)));
+    document.getElementById("step-indicator").textContent = `Step ${n} of 3`;
+  }
+  document.querySelectorAll("button[data-next]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const current = b.closest(".step");
+      if (b.classList.contains("next")) {
+        const missing = [...current.querySelectorAll("[required]")].filter((el) => !el.value);
+        const err = current.querySelector(".error");
+        if (missing.length && err) {
+          err.hidden = false;
+          err.textContent = "Please fill in all required fields.";
+          return;
+        }
+      }
+      show(b.dataset.next);
+    }),
+  );
+</script>
+</body>
+</html>

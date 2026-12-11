@@ -1,0 +1,54 @@
+# Practice jobs for the browser agent (M6). Each one is a fictional job whose application form
+# is a page in mock-sites/. "Practice on a mock site" adds one as a private job for the user.
+jobs:
+  - id: acme-backend-intern
+    path: boards/acme-backend-intern.html
+    title: Backend Intern
+    company: Acme Labs (mock)
+    location: Bengaluru, India
+    description: |
+      Fictional job for testing ApplyP. Build internal APIs used by our operations team.
+      Must know Python and FastAPI. Nice to have: Docker. Freshers welcome.
+    teaches: A single-page board-style form with uploads, EEO questions and a consent box.
+  - id: nimbus-data-analyst
+    path: jobs/nimbus-data-analyst.html
+    title: Data Analyst (Fresher)
+    company: Nimbus Analytics (mock)
+    location: Pune, India
+    description: |
+      Fictional job for testing ApplyP. Analyse product data with SQL and Python, build
+      dashboards, and present findings. Freshers welcome.
+    teaches: A single-page form with link fields, custom questions, a relocation radio and a diversity survey.
+  - id: kestrel-sde
+    path: careers/kestrel-sde-multistep.html
+    title: Software Development Engineer I
+    company: Kestrel Fintech (mock)
+    location: Hyderabad, India
+    description: |
+      Fictional job for testing ApplyP. Build backend services in Java or Python. 0-1 years
+      of experience. B.Tech/B.E. in any branch.
+    teaches: A three-step form with CTC, notice period, a category question and a declaration.
+  - id: orbit-get
+    path: careers/orbit-tricky.html
+    title: Graduate Engineer Trainee
+    company: Orbit Robotics (mock)
+    location: Chennai, India
+    description: |
+      Fictional job for testing ApplyP. Join our robotics graduate programme.
+    teaches: Unusual labels, an unrelated question and a legal question.
+  - id: zephyr-captcha
+    path: blockers/captcha.html
+    title: QA Intern
+    company: Zephyr Systems (mock)
+    location: Remote, India
+    description: |
+      Fictional job for testing ApplyP. The form has a CAPTCHA: the agent must pause.
+    teaches: The agent pauses at a CAPTCHA and hands over to you.
+  - id: vega-login
+    path: blockers/login.html
+    title: Associate Engineer
+    company: Vega Careers (mock)
+    location: Noida, India
+    description: |
+      Fictional job for testing ApplyP. The site asks you to sign in first.
+    teaches: The agent pauses at a login wall and never types a password.

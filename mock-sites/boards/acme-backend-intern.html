@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backend Intern - Acme Labs (mock)</title>
+<link rel="stylesheet" href="/mock.css">
+</head>
+<body>
+<p class="fixture">ApplyP test fixture: Acme Labs is a fictional company and this is not a real job.</p>
+<div id="app_body">
+  <h1 class="app-title">Backend Intern</h1>
+  <div class="company-name">at Acme Labs</div>
+  <div class="location">Bengaluru, India</div>
+  <div id="content">
+    <p>Build internal APIs used by our operations team. Must know Python and FastAPI.</p>
+  </div>
+
+  <div id="application">
+    <form id="application_form" action="/not-submitted.html" method="get" enctype="multipart/form-data">
+      <h2>Apply for this Job</h2>
+      <div class="field">
+        <label for="first_name">First Name <span class="asterisk req">*</span></label>
+        <input type="text" id="first_name" name="job_application[first_name]" aria-required="true">
+      </div>
+      <div class="field">
+        <label for="last_name">Last Name <span class="asterisk req">*</span></label>
+        <input type="text" id="last_name" name="job_application[last_name]" aria-required="true">
+      </div>
+      <div class="field">
+        <label for="email">Email <span class="asterisk req">*</span></label>
+        <input type="text" id="email" name="job_application[email]" aria-required="true">
+      </div>
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input type="text" id="phone" name="job_application[phone]">
+      </div>
+      <div class="field">
+        <label for="job_application_location">Location (City)</label>
+        <input type="text" id="job_application_location" name="job_application[location]">
+      </div>
+      <div class="field">
+        <label for="resume">Resume/CV <span class="asterisk req">*</span></label>
+        <input type="file" id="resume" name="job_application[resume]" accept=".pdf,.doc,.docx" required>
+      </div>
+      <div class="field">
+        <label for="cover_letter">Cover Letter</label>
+        <input type="file" id="cover_letter" name="job_application[cover_letter]" accept=".pdf,.doc,.docx">
+      </div>
+
+      <h3>Education</h3>
+      <div class="field">
+        <label for="education_school_name_0">School</label>
+        <input type="text" id="education_school_name_0" name="job_application[educations][][school_name]">
+      </div>
+      <div class="field">
+        <label for="education_degree_0">Degree</label>
+        <select id="education_degree_0" name="job_application[educations][][degree]">
+          <option value="">Select...</option>
+          <option value="1">High School</option>
+          <option value="2">Associate's Degree</option>
+          <option value="3">Bachelor's Degree</option>
+          <option value="4">Master's Degree</option>
+          <option value="5">Doctor of Philosophy (Ph.D.)</option>
+          <option value="6">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="education_discipline_0">Discipline</label>
+        <input type="text" id="education_discipline_0" name="job_application[educations][][discipline]">
+      </div>
+      <div class="field">
+        <label for="education_end_year_0">End Date Year</label>
+        <input type="text" id="education_end_year_0" name="job_application[educations][][end_date][year]" placeholder="YYYY">
+      </div>
+
+      <div class="field">
+        <label for="job_application_answers_attributes_0_text_value">LinkedIn Profile</label>
+        <input type="text" id="job_application_answers_attributes_0_text_value" name="job_application[answers_attributes][0][text_value]">
+      </div>
+      <div class="field">
+        <label for="job_application_answers_attributes_1_text_value">GitHub or Portfolio URL</label>
+        <input type="text" id="job_application_answers_attributes_1_text_value" name="job_application[answers_attributes][1][text_value]">
+      </div>
+      <div class="field">
+        <label for="job_application_answers_attributes_2_text_value">Why do you want to join Acme Labs? <span class="asterisk req">*</span></label>
+        <textarea id="job_application_answers_attributes_2_text_value" name="job_application[answers_attributes][2][text_value]" rows="4" aria-required="true"></textarea>
+      </div>
+      <div class="field">
+        <label for="job_application_answers_attributes_3_boolean_value">Are you legally authorized to work in India? <span class="asterisk req">*</span></label>
+        <select id="job_application_answers_attributes_3_boolean_value" name="job_application[answers_attributes][3][boolean_value]" aria-required="true">
+          <option value="">--</option>
+          <option value="1">Yes</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="job_application_answers_attributes_4_boolean_value">Will you now or in the future require visa sponsorship?</label>
+        <select id="job_application_answers_attributes_4_boolean_value" name="job_application[answers_attributes][4][boolean_value]">
+          <option value="">--</option>
+          <option value="1">Yes</option>
+          <option value="0">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="job_application_answers_attributes_5_text_value">What is your notice period?</label>
+        <input type="text" id="job_application_answers_attributes_5_text_value" name="job_application[answers_attributes][5][text_value]">
+      </div>
+
+      <div id="eeoc_fields">
+        <h3>Voluntary Self-Identification</h3>
+        <p class="help">Providing this information is voluntary.</p>
+        <div class="field">
+          <label for="job_application_gender">Gender</label>
+          <select id="job_application_gender" name="job_application[gender]">
+            <option value="">Please select</option>
+            <option value="1">Male</option>
+            <option value="2">Female</option>
+            <option value="3">Decline To Self Identify</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="job_application_veteran_status">Veteran Status</label>
+          <select id="job_application_veteran_status" name="job_application[veteran_status]">
+            <option value="">Please select</option>
+            <option value="1">I am not a protected veteran</option>
+            <option value="2">I identify as one or more of the classifications of protected veteran</option>
+            <option value="3">I don't wish to answer</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="job_application_disability_status">Disability Status</label>
+          <select id="job_application_disability_status" name="job_application[disability_status]">
+            <option value="">Please select</option>
+            <option value="1">Yes, I have a disability</option>
+            <option value="2">No, I don't have a disability</option>
+            <option value="3">I don't wish to answer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label><input type="checkbox" id="data_consent" name="job_application[data_compliance][gdpr_processing_consent_given]" value="1"> I consent to Acme Labs storing and processing my data for recruiting purposes. <span class="req">*</span></label>
+      </div>
+
+      <button type="submit" id="submit_app">Submit Application</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

@@ -83,6 +83,15 @@ class Settings(BaseSettings):
     # may need an LLM requirement extraction (the rest use the taxonomy extractor).
     recommendation_candidates: int = 200
     llm_extractions_per_refresh: int = 25
+
+    # Browser agent (M6). It may open only these hosts: in M6, only the mock application sites.
+    browser_allowed_hosts: list[str] = ["mock-sites"]
+    # Where the browser reaches the mock sites, and where the API reaches the live view.
+    mock_sites_url: str = "http://mock-sites:8090"
+    browser_live_url: str = "http://browser:6080"
+    # A paused run (waiting for the user) closes its browser after this long.
+    browser_idle_timeout_s: int = 30 * 60
+    browser_headless: bool = False  # headed on the container's virtual display
     # Adzuna's official API (has India coverage). Without both values the connector is off.
     adzuna_app_id: str | None = Field(default=None, validation_alias=AliasChoices("ADZUNA_APP_ID"))
     adzuna_app_key: SecretStr | None = Field(

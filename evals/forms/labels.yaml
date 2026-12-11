@@ -1,0 +1,82 @@
+# Ground truth for the field-mapping eval: for each mock page, every fillable field (by its
+# `name` attribute) and the canonical key it asks for (backend/app/browser/fields.py).
+# Multi-step pages list the fields of every step. Kept out of the pages on purpose.
+
+pages:
+  boards/acme-backend-intern.html:
+    "job_application[first_name]": first_name
+    "job_application[last_name]": last_name
+    "job_application[email]": email
+    "job_application[phone]": phone
+    "job_application[location]": location_city
+    "job_application[resume]": resume_upload
+    "job_application[cover_letter]": cover_letter_upload
+    "job_application[educations][][school_name]": school
+    "job_application[educations][][degree]": degree
+    "job_application[educations][][discipline]": discipline
+    "job_application[educations][][end_date][year]": graduation_year
+    "job_application[answers_attributes][0][text_value]": linkedin_url
+    "job_application[answers_attributes][1][text_value]": portfolio_url
+    "job_application[answers_attributes][2][text_value]": motivation_question
+    "job_application[answers_attributes][3][boolean_value]": work_authorization
+    "job_application[answers_attributes][4][boolean_value]": visa_sponsorship
+    "job_application[answers_attributes][5][text_value]": notice_period
+    "job_application[gender]": eeo_gender
+    "job_application[veteran_status]": eeo_veteran
+    "job_application[disability_status]": eeo_disability
+    "job_application[data_compliance][gdpr_processing_consent_given]": consent_data
+
+  jobs/nimbus-data-analyst.html:
+    resume: resume_upload
+    name: full_name
+    email: email
+    phone: phone
+    location: location_city
+    org: current_company
+    "urls[LinkedIn]": linkedin_url
+    "urls[GitHub]": github_url
+    "urls[Portfolio]": portfolio_url
+    "cards[a1b2][field0]": project_question
+    "cards[a1b2][field1]": expected_ctc
+    "cards[a1b2][field2]": relocation
+    "cards[a1b2][field3]": graduation_year
+    comments: additional_info
+    "eeo[gender]": eeo_gender
+    "eeo[age]": eeo_age
+
+  careers/kestrel-sde-multistep.html:
+    fullName: full_name
+    emailAddr: email
+    mobile: phone
+    city: location_city
+    dob: date_of_birth
+    qualification: degree
+    college: school
+    cgpa: cgpa
+    passout: graduation_year
+    exp: years_experience
+    currentCtc: current_ctc
+    expectedCtc: expected_ctc
+    notice: notice_period
+    relocate: relocation
+    skills: skills_list
+    project: project_question
+    resumeFile: resume_upload
+    category: reservation_category
+    declaration: declaration
+
+  careers/orbit-tricky.html:
+    f_001: first_name
+    f_002: last_name
+    f_003: email
+    f_004: phone
+    f_005: portfolio_url
+    f_006: linkedin_url
+    f_007: discipline
+    f_008: graduation_year
+    f_009: motivation_question
+    f_010: free_text_question
+    f_011: criminal_record
+    f_012: eeo_pronouns
+    f_013: start_date
+    f_014: cover_letter_upload

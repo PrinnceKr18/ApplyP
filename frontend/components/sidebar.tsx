@@ -28,8 +28,8 @@ const NAV = [
   { href: "/matches", label: "Matches", Icon: BarChart3, also: [] },
   { href: "/studio", label: "Resumes & Cover Letters", Icon: FileText, also: [] },
   { href: "/answers", label: "Answer Bank", Icon: MessagesSquare, also: [] },
-  { label: "Review Queue", Icon: ClipboardCheck, planned: "M6" },
-  { label: "Applications", Icon: Briefcase, planned: "M7" },
+  { href: "/applications", label: "Applications", Icon: Briefcase, also: [] },
+  { label: "Review & Submit", Icon: ClipboardCheck, planned: "M7" },
   { label: "Safety & Audit", Icon: ShieldCheck, planned: "M8" },
   { label: "Settings", Icon: Settings, planned: "M8" },
 ] as const;

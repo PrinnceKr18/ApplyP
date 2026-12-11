@@ -1,0 +1,14 @@
+body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 0 16px 60px; color: #1f2937; }
+.fixture { background: #fef3c7; border: 1px solid #f59e0b; padding: 8px 12px; margin: 12px 0; font-size: 13px; }
+label { display: block; font-weight: 600; margin-top: 14px; font-size: 14px; }
+input[type=text], input[type=email], input[type=tel], input[type=url], input[type=number], input[type=password], select, textarea {
+  display: block; width: 100%; box-sizing: border-box; padding: 7px; margin-top: 4px; border: 1px solid #9ca3af; border-radius: 4px; font: inherit;
+}
+fieldset { border: 1px solid #d1d5db; margin-top: 16px; padding: 8px 12px; }
+legend { font-weight: 600; font-size: 14px; }
+fieldset label { display: inline; font-weight: normal; margin-right: 12px; }
+.help { color: #6b7280; font-size: 12px; margin-top: 2px; }
+.req { color: #b91c1c; }
+button { margin-top: 20px; padding: 9px 18px; font: inherit; cursor: pointer; }
+.step[hidden] { display: none; }
+.error { color: #b91c1c; font-size: 13px; }

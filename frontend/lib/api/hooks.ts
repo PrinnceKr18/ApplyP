@@ -1,10 +1,16 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { api, ApiError } from "./client";
 import type {
+  AgentEvent,
   AnswerIn,
+  ApplicationDetail,
+  ApplicationSummary,
+  FieldAnswer,
+  MockJob,
   AnswerOut,
   DocumentKind,
   GeneratedDetail,
@@ -386,4 +392,114 @@ export function useDeleteAnswer() {
     mutationFn: (id: string) => api<void>(`/answers/${id}`, { method: "DELETE" }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["answers"] }),
   });
+}
+
+// ---------- applications and the browser agent (M6) ----------
+
+const AGENT_BUSY = new Set(["filling", "waiting_human"]);
+
+export function useMockJobs() {
+  return useQuery({ queryKey: ["applications", "mocks"], queryFn: () => api<MockJob[]>("/applications/mock-jobs") });
+}
+
+export function useApplications() {
+  return useQuery({
+    queryKey: ["applications", "list"],
+    queryFn: () => api<ApplicationSummary[]>("/applications"),
+    refetchInterval: (q) => (q.state.data?.some((a) => AGENT_BUSY.has(a.state)) ? 5000 : false),
+  });
+}
+
+/** One application. The activity stream refreshes it on every state change; the slow poll
+ * is only a fallback if the stream drops. */
+export function useApplication(id: string) {
+  return useQuery({
+    queryKey: ["applications", "one", id],
+    queryFn: () => api<ApplicationDetail>(`/applications/${id}`),
+    refetchInterval: (q) => (q.state.data && AGENT_BUSY.has(q.state.data.state) ? 10_000 : false),
+  });
+}
+
+function useApplicationMutation<V>(fn: (v: V) => Promise<ApplicationDetail>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (d) => {
+      qc.setQueryData(["applications", "one", d.id], d);
+      void qc.invalidateQueries({ queryKey: ["applications", "list"] });
+    },
+  });
+}
+
+export function usePractice() {
+  return useApplicationMutation((mock_id: string) =>
+    api<ApplicationDetail>("/applications/practice", { json: { mock_id } }),
+  );
+}
+
+export function useCreateApplication() {
+  return useApplicationMutation((job_id: string) => api<ApplicationDetail>("/applications", { json: { job_id } }));
+}
+
+export function useFill(id: string) {
+  return useApplicationMutation(() => api<ApplicationDetail>(`/applications/${id}/fill`, { method: "POST" }));
+}
+
+export function useResumeAgent(id: string) {
+  return useApplicationMutation(() => api<ApplicationDetail>(`/applications/${id}/resume`, { method: "POST" }));
+}
+
+export function useCancelAgent(id: string) {
+  return useApplicationMutation(() => api<ApplicationDetail>(`/applications/${id}/cancel`, { method: "POST" }));
+}
+
+export function useAnswerFields(id: string) {
+  return useApplicationMutation((answers: FieldAnswer[]) =>
+    api<ApplicationDetail>(`/applications/${id}/answers`, { json: { answers, resume: true } }),
+  );
+}
+
+export function useDeleteApplication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/applications/${id}`, { method: "DELETE" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["applications", "list"] }),
+  });
+}
+
+/** The agent's activity, live: loads what happened so far, then follows the server-sent
+ * event stream (reconnecting from the last line seen). */
+export function useActivity(id: string) {
+  const qc = useQueryClient();
+  const [events, setEvents] = useState<AgentEvent[]>([]);
+  useEffect(() => {
+    let closed = false;
+    let source: EventSource | null = null;
+    let last = 0;
+    setEvents([]);
+    const add = (e: AgentEvent) => {
+      if (e.seq <= last) return;
+      last = e.seq;
+      setEvents((prev) => [...prev, e]);
+    };
+    const connect = () => {
+      if (closed) return;
+      source = new EventSource(`/api/v1/applications/${id}/events/stream?after=${last}`);
+      source.addEventListener("activity", (m) => add(JSON.parse((m as MessageEvent<string>).data) as AgentEvent));
+      source.addEventListener("state", () => void qc.invalidateQueries({ queryKey: ["applications", "one", id] }));
+      source.onerror = () => {
+        source?.close();
+        if (!closed) setTimeout(connect, 3000);
+      };
+    };
+    api<AgentEvent[]>(`/applications/${id}/events`)
+      .then((initial) => initial.forEach(add))
+      .catch(() => undefined)
+      .finally(connect);
+    return () => {
+      closed = true;
+      source?.close();
+    };
+  }, [id, qc]);
+  return events;
 }

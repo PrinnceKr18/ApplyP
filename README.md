@@ -16,7 +16,7 @@ Architecture, schema, agent workflow and roadmap: [docs/ARCHITECTURE.md](docs/AR
 | M3 Job discovery | **Implemented.** Greenhouse, Lever and Ashby board connectors (public job APIs) and Adzuna (official API, needs a key); 13 India-hiring boards preconfigured in `config/job_sources.yaml`; robots.txt checks, per-host rate limits and backoff; deduplication by posting id and by company/title/location; jobs closed when a board stops listing them; scheduled runs every 12 h; search with filters (keywords, location incl. city aliases, work mode, job type, experience asked, posting date); job detail; importing Greenhouse/Lever/Ashby links or pasted job text (private to you); a Sources screen. Not yet: embedding-based near-duplicate matching (needs M4's embeddings), ETag caching, generic career-page reading |
 | M4 Matching engine | **Implemented.** Each job's requirements are read by the LLM (checked against the description: anything it doesn't state is dropped) or, without an LLM, by keyword rules over a 130-skill taxonomy (`config/skills_taxonomy.yaml`); local embeddings (`BAAI/bge-small-en-v1.5`, run by the worker, nothing sent out); a deterministic, inspectable score from `config/scoring.yaml` (required/preferred skills, relevance of your projects and experience, experience, education, location) with eligibility caps; a **Matches** page that scores the open jobs nearest your profile; **Check my fit** on every job with the full breakdown, the facts behind each strength, and an optional AI explanation that can't change the score and is rejected if it cites numbers not in the data; skill gaps on the dashboard; an extraction eval in `evals/`. Not yet: partial credit for related skills, near-duplicate job merging |
 | M5 Resume, cover letter and question answering | **Implemented.** **Tailor my resume** and **Write a cover letter** on any job: the AI chooses, orders and rewords your own profile lines, each citing the facts it states; a deterministic fact check rejects any line with a number, skill, name or degree its sources don't contain (regenerated once, then dropped and reported). Titles, organizations, dates and education are copied from your profile, never written by the AI. Without an AI provider the resume is your own lines reordered by relevance. **Resumes & Cover Letters** shows your profile and the tailored version side by side, the source of every line, and what was removed; documents download as PDF or Word only after you approve them. **Answer Bank**: form questions are classified; salary, notice period, work authorization, demographic and legal questions are never sent to the AI and are answered only from your saved answers (encrypted); other questions are drafted from your profile and fact-checked. An adversarial eval in `evals/documents/`. Not yet: the LangGraph prepare graph (moved to M6), editing a draft by hand |
-| M6 Browser agent (mock sites) | Planned |
+| M6 Browser agent (mock sites) | **Implemented.** **Applications** → *Practice on a mock site* (six fictional forms in `mock-sites/`: Greenhouse-, Lever- and multi-step-style, an unlabelled "tricky" form, CAPTCHA and login walls). With an approved resume, **Let the agent fill the form**: a real Chromium in the `browser` container observes the form (labels, ARIA, legends, placeholders), maps each field to one of ~45 canonical keys (adapter rules, label rules, then an LLM limited to those keys), fills it by a fixed policy (profile; approved documents only; fact-checked AI drafts for open questions; salary, notice and relocation only from your answer bank; legal, visa, demographic and category questions and consent boxes never), reads every value back, moves through multi-step forms, and **stops before the final submit button**. It pauses (LangGraph interrupt) for CAPTCHAs, sign-in, one-time codes, or required questions only you can answer; you answer in the app or act in the **live browser view** (noVNC, proxied only to you), then resume. Activity streams live (SSE); every page's fields, sources and a screenshot are kept encrypted. The browser can open only the mock-sites host and has no way to click a submit button. Field-mapping eval in `evals/forms/` (100% on 70 fields). Not yet: submitting (M7), real employers' sites, more than one run at a time per browser container |
 | M7 Approval and submission | Planned |
 | M8 Tracking dashboard | Planned |
 | M9 Production readiness | Planned |
@@ -30,7 +30,7 @@ ported milestone by milestone.
 ```text
 backend/        FastAPI app, Celery workers, Alembic migrations, tests
 frontend/       Next.js dashboard
-mock-sites/     Fake application sites for browser-agent tests (M6)
+mock-sites/     Fictional application sites the browser agent practises on (M6)
 evals/          Evaluation datasets and runners
 infra/          Docker Compose and Dockerfiles
 config/         Scoring weights, skills taxonomy, job sources
@@ -74,7 +74,8 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d --build
 ```
 
 This starts Postgres (pgvector, on host port 5433), Redis, runs `alembic upgrade head` once, then
-starts the API on http://localhost:8000, a Celery worker, the `beat` scheduler, and the dashboard on
+starts the API on http://localhost:8000, a Celery worker, the `beat` scheduler, the browser agent
+(`browser`, Chromium on a virtual display) with the fictional `mock-sites`, and the dashboard on
 **http://localhost:3000**.
 
 > If another app (for example another Next.js dev server) also uses port 3000, `localhost:3000`
@@ -186,6 +187,35 @@ lines (inflated numbers, also in words or as "3x", added tools, invented employe
 awards and degrees, wrong entries, fake quotes) must be rejected and 10 faithful rewordings
 accepted.
 
+### Applications and the browser agent
+
+**Applications** → *Practice on a mock site* adds a private, fictional job whose application
+form is one of the mock sites, and opens its application. Tailor and approve a resume for it
+(the agent uploads only approved documents), then **Let the agent fill the form**:
+
+- The agent opens the form in Chromium in the `browser` container. While it works, the page
+  shows the **live browser** (you can click and type in it) and the activity as it happens.
+- It fills what it can source: contact details and education from your profile, your approved
+  resume and cover letter, open questions drafted from your profile and fact-checked (when an
+  AI provider is set), and salary, notice period, relocation and experience only from your
+  **Answer Bank**. Work authorization, visa, legal, demographic and category questions and
+  consent or declaration boxes are never answered by the agent.
+- When a required question needs you, a CAPTCHA appears, or the site asks you to sign in, it
+  pauses. Answer the questions it lists (used for this application only, stored encrypted),
+  or act in the live view, then **Resume**. After 30 minutes idle it closes the browser.
+- It stops at the final submit button and shows every field with its value and source, plus a
+  screenshot. Nothing is submitted: approving and submitting arrives in M7.
+
+The browser may open only the hosts in `APPLYP_BROWSER_ALLOWED_HOSTS` (the `mock-sites`
+container); every other request is blocked. Applications for real jobs are refused.
+
+Check field mapping on the mock forms (in the browser image, since Playwright's Chromium runs
+in Docker):
+
+```powershell
+docker run --rm -v "${PWD}:/repo:ro" -w /repo/backend -e PYTHONPATH=/repo/backend --entrypoint python applyp-browser python ../evals/forms/run.py
+```
+
 ### Run the dashboard on the host (hot reload)
 
 With the API running on port 8000 (and the `web` container stopped, since both use port 3000):
@@ -210,7 +240,12 @@ pytest -m integration
 ```
 
 The tests create and migrate their own database (`applyp_test`) and use Redis database 15, so
-they never touch your development data.
+they never touch your development data. The browser agent tests (`test_browser_agent.py`) need
+Playwright's Chromium and skip without it; run them in the browser image on the stack's network:
+
+```powershell
+docker compose -f infra/docker-compose.yml run --rm --no-deps --user root -v "${PWD}:/repo:ro" -w /repo/backend -e PYTHONPATH=/repo/backend --entrypoint sh browser -c "pip install -q pytest pytest-asyncio httpx2 && python -m pytest -p no:cacheprovider -m integration tests/integration/test_browser_agent.py"
+```
 
 ## API overview (implemented so far)
 
@@ -238,6 +273,13 @@ All under `/api/v1`. Writes need the `X-CSRF-Token` header returned at sign-in.
 | `GET /generated-documents/{id}/file?format=pdf\|docx` | Download an approved document |
 | `POST /questions/answer` `{question, job_id?}` | Suggest an answer to a form question (60 per hour) |
 | `GET /answers`, `POST /answers`, `PUT /answers/{id}`, `DELETE /answers/{id}` | Your answer bank |
+| `GET /applications/mock-jobs`, `POST /applications/practice` `{mock_id}` | Fictional practice jobs; start one |
+| `POST /applications` `{job_id}`, `GET /applications`, `GET /applications/{id}`, `DELETE /applications/{id}` | Applications (only mock-site jobs can be filled) |
+| `POST /applications/{id}/fill` | Start the browser agent (30 per hour); it stops before submitting |
+| `POST /applications/{id}/answers` `{answers[], resume}`, `POST /applications/{id}/resume`, `POST /applications/{id}/cancel` | Answer what the agent asked, resume, or stop it |
+| `GET /applications/{id}/events?after=`, `GET /applications/{id}/events/stream` | Activity; live as server-sent events |
+| `GET /applications/{id}/steps/{n}/screenshot` | Screenshot of a filled page |
+| `GET /applications/{id}/live/vnc_lite.html`, WebSocket `/applications/{id}/live/websockify` | Live browser view, only for you and only while the agent works |
 | `GET /health`, `GET /ready` | Probes |
 
 Interactive docs: http://localhost:8000/docs (development only).
@@ -277,7 +319,11 @@ npm run build
 
 - The application policy is `review_required` and cannot be changed through the API.
 - Submissions need a single-use token tied to your approval of that exact form (M7).
-- CAPTCHA, MFA and login walls pause the agent for you; they are never bypassed (M6).
+- CAPTCHA, MFA and login walls pause the agent for you; they are never bypassed
+  (implemented: `backend/app/browser/blockers.py`).
+- The browser agent can't click a submit button (it can fill fields and press a "next" button
+  that isn't a submit) and can open only the mock sites (implemented:
+  `backend/app/browser/actions.py`).
 - Logs pass through a redaction filter that removes emails, phone numbers, tokens and
   sensitive fields (implemented: `backend/app/core/redaction.py`).
 - Sensitive columns are encrypted with AES-256-GCM bound to their row
