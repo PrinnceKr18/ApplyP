@@ -37,6 +37,10 @@ const STATE: Record<ApplicationState, { label: string; tone: Tone }> = {
   submitting: { label: "Submitting", tone: "info" },
   submitted: { label: "Submitted", tone: "success" },
   rejected_by_user: { label: "Not submitted", tone: "neutral" },
+  under_review: { label: "Under review", tone: "info" },
+  interview: { label: "Interview", tone: "success" },
+  offer: { label: "Offer", tone: "success" },
+  rejected: { label: "Rejected", tone: "neutral" },
   failed: { label: "Stopped", tone: "danger" },
   withdrawn: { label: "Withdrawn", tone: "neutral" },
 };

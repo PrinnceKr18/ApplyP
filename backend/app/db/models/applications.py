@@ -48,6 +48,9 @@ class Application(IdMixin, TimestampMixin, Base):
     # Whether the site showed a confirmation after submitting, and what it said.
     submit_confirmed: Mapped[bool | None] = mapped_column(Boolean)
     confirmation_text: Mapped[str | None] = mapped_column(Text)
+    # agent: submitted by ApplyP after the user's approval; manual: the user applied outside
+    # ApplyP and records it here to track it.
+    submitted_via: Mapped[str | None] = mapped_column(String(16))
 
     __table_args__ = (
         UniqueConstraint("user_id", "job_id", name="uq_applications_user_job"),
@@ -196,3 +199,37 @@ class Approval(IdMixin, TimestampMixin, Base):
     detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     __table_args__ = (Index("ix_approvals_application", "application_id", "created_at"),)
+
+
+class ApplicationNote(IdMixin, TimestampMixin, Base):
+    """The user's own note on an application (encrypted: notes often hold names and numbers)."""
+
+    __tablename__ = "application_notes"
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    body_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+
+    __table_args__ = (Index("ix_application_notes_application", "application_id", "created_at"),)
+
+
+class Reminder(IdMixin, TimestampMixin, Base):
+    """A follow-up the user wants to be reminded of (shown in the app when it is due)."""
+
+    __tablename__ = "reminders"
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_reminders_user_due", "user_id", "done_at", "due_at"),)

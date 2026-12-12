@@ -13,7 +13,7 @@ import { useApplications, useDeleteApplication, useMockJobs, usePractice } from 
 import { timeAgo } from "@/lib/format";
 
 // Approved and submitted applications stay in your history (the server refuses to delete them).
-const KEEP = new Set(["approved", "submitting", "submitted"]);
+const KEEP = new Set(["approved", "submitting", "submitted", "under_review", "interview", "offer", "rejected"]);
 
 export default function ApplicationsPage() {
   const apps = useApplications();

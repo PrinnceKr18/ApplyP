@@ -6,10 +6,12 @@ from app.db.models.applications import (
     AgentRun,
     Application,
     ApplicationAnswer,
+    ApplicationNote,
     ApplicationStatusHistory,
     Approval,
     FormSnapshot,
     HumanIntervention,
+    Reminder,
 )
 from app.db.models.audit import AuditLog
 from app.db.models.document import Document, ResumeDraft
@@ -24,7 +26,9 @@ __all__ = [
     "AgentRun",
     "Application",
     "ApplicationAnswer",
+    "ApplicationNote",
     "Approval",
+    "Reminder",
     "ApplicationStatusHistory",
     "FormSnapshot",
     "HumanIntervention",

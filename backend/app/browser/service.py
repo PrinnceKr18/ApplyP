@@ -394,6 +394,7 @@ async def _mark_submitted(s: Session, confirmed: bool | None, text: str) -> None
             return
         run.status, run.ended_at = "succeeded", utcnow()
         app.submitted_at = utcnow()
+        app.submitted_via = "agent"
         app.submit_confirmed = confirmed
         app.confirmation_text = text[:2000] or None
         await apps.transition(db, app, "submitted", "agent", "Submitted with your approval")

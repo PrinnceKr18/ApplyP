@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   FileText,
   LayoutDashboard,
+  LineChart,
   LogOut,
   MessagesSquare,
   Search,
@@ -21,7 +22,11 @@ import { cn } from "@/lib/utils";
 
 // Sections not built yet are shown disabled with the milestone that delivers them,
 // so nothing in the UI pretends to work before it does.
-const NAV = [
+type NavItem =
+  | { href: string; label: string; Icon: typeof User; also: readonly string[] }
+  | { label: string; Icon: typeof User; planned: string };
+
+const NAV: readonly NavItem[] = [
   { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard, also: [] },
   { href: "/profile", label: "My Profile", Icon: User, also: [] },
   { href: "/jobs", label: "Job Discovery", Icon: Search, also: ["/sources"] },
@@ -30,9 +35,10 @@ const NAV = [
   { href: "/answers", label: "Answer Bank", Icon: MessagesSquare, also: [] },
   { href: "/applications", label: "Applications", Icon: Briefcase, also: [] },
   { href: "/review", label: "Review & Submit", Icon: ClipboardCheck, also: [] },
-  { label: "Safety & Audit", Icon: ShieldCheck, planned: "M8" },
-  { label: "Settings", Icon: Settings, planned: "M8" },
-] as const;
+  { href: "/tracker", label: "Application Tracker", Icon: LineChart, also: [] },
+  { href: "/audit", label: "Safety & Audit", Icon: ShieldCheck, also: [] },
+  { href: "/settings", label: "Settings", Icon: Settings, also: [] },
+];
 
 export function Sidebar({ email }: { email: string }) {
   const pathname = usePathname();

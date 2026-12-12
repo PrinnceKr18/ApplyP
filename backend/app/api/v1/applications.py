@@ -116,6 +116,7 @@ async def _detail(db: DbSession, ctx: Auth, app_id: uuid.UUID) -> ApplicationDet
         if approval
         else None,
         submitted_at=a.submitted_at,
+        submitted_via=a.submitted_via,
         submit_confirmed=a.submit_confirmed,
         confirmation_text=a.confirmation_text,
         deletable=apps.deletable(a),

@@ -74,3 +74,35 @@ export async function api<T>(
   }
   return data as T;
 }
+
+/** A file the API sends back (data export, CSV): fetched, then saved by the browser. */
+export async function download(path: string, init: { method?: string; json?: unknown } = {}): Promise<void> {
+  const method = init.method ?? (init.json !== undefined ? "POST" : "GET");
+  const headers: Record<string, string> = {};
+  if (init.json !== undefined) headers["Content-Type"] = "application/json";
+  if (!SAFE.has(method)) {
+    const token = csrfToken();
+    if (token) headers["X-CSRF-Token"] = token;
+  }
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null);
+    const detail = data && typeof data === "object" && "detail" in data ? data.detail : data;
+    throw new ApiError(res.status, messageFrom(detail, res.status), detail);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "applyp-download";
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

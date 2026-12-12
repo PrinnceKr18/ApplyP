@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { useDocuments, useFacts, useGaps, useMe, useProfile } from "@/lib/api/hooks";
+import { KpiTiles, ReminderItem } from "@/components/tracking";
+import { useAnalytics, useDocuments, useFacts, useGaps, useMe, useProfile, useReminders } from "@/lib/api/hooks";
 import type { CandidateProfile } from "@/lib/api/types";
 
 function completeness(p: CandidateProfile) {
@@ -31,6 +32,8 @@ export default function DashboardPage() {
   const facts = useFacts();
   const docs = useDocuments();
   const gaps = useGaps();
+  const stats = useAnalytics();
+  const due = useReminders({ withinDays: 0 });
 
   if (profile.isPending) return <Spinner />;
   if (profile.isError) return <Alert tone="danger" title="Could not load your data">{profile.error.message}</Alert>;
@@ -156,15 +159,25 @@ export default function DashboardPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Coming next" />
-        <CardBody>
-          <p className="text-sm text-slate-600">
-            <Link href="/jobs" className="font-medium text-brand-700 hover:underline">Job Discovery</Link> and{" "}
-            <Link href="/matches" className="font-medium text-brand-700 hover:underline">Matches</Link>, tailored
-            resumes, the supervised browser agent and{" "}
-            <Link href="/review" className="font-medium text-brand-700 hover:underline">Review &amp; Submit</Link> are
-            live, on the mock practice sites only: nothing is submitted without your explicit approval. Safety &amp;
-            Audit and Settings (M8) appear greyed out in the sidebar until they are built.
+        <CardHeader
+          title="Your applications"
+          action={<Link href="/tracker" className="text-sm font-medium text-brand-700 hover:underline">Tracker →</Link>}
+        />
+        <CardBody className="space-y-4">
+          {stats.data ? <KpiTiles a={stats.data} /> : stats.isError ? (
+            <p className="text-sm text-red-700">{stats.error.message}</p>
+          ) : <Spinner />}
+          {due.data?.length ? (
+            <div>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Reminders due</p>
+              <ul className="divide-y divide-slate-100">
+                {due.data.map((r) => <ReminderItem key={r.id} r={r} appId={null} showJob />)}
+              </ul>
+            </div>
+          ) : null}
+          <p className="text-xs text-slate-500">
+            The agent fills and submits (with your approval) only on the mock practice sites in this version. Track
+            applications you make yourself with “I applied myself” on a job.
           </p>
         </CardBody>
       </Card>

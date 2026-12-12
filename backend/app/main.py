@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import (
+    account,
     applications,
     auth,
     documents,
@@ -18,6 +19,7 @@ from app.api.v1 import (
     matching,
     profile,
     sources,
+    tracking,
 )
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
@@ -81,6 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(matching.router, prefix="/api/v1")
     app.include_router(generated.router, prefix="/api/v1")
     app.include_router(applications.router, prefix="/api/v1")
+    app.include_router(tracking.router, prefix="/api/v1")
+    app.include_router(account.router, prefix="/api/v1")
     return app
 
 

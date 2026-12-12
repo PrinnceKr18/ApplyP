@@ -123,3 +123,14 @@ export type StepField = S["StepField"];
 export type Approval = S["ApprovalOut"];
 export type AgentEvent = S["EventOut"];
 export type FieldAnswer = S["FieldAnswer"];
+
+// ---------- tracking, privacy and audit (M8) ----------
+export type TrackedState = S["StatusIn"]["state"];
+export type TrackerRow = S["TrackerRow"];
+export type Analytics = S["AnalyticsOut"];
+export type Note = S["NoteOut"];
+export type Reminder = S["ReminderOut"];
+export type TimelineItem = S["TimelineItemOut"];
+export type AuditPage = S["AuditOut"];
+export type AuditEntry = S["AuditEntryOut"];
+export type ChainReport = S["ChainOut"];

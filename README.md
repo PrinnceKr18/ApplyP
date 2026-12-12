@@ -18,7 +18,7 @@ Architecture, schema, agent workflow and roadmap: [docs/ARCHITECTURE.md](docs/AR
 | M5 Resume, cover letter and question answering | **Implemented.** **Tailor my resume** and **Write a cover letter** on any job: the AI chooses, orders and rewords your own profile lines, each citing the facts it states; a deterministic fact check rejects any line with a number, skill, name or degree its sources don't contain (regenerated once, then dropped and reported). Titles, organizations, dates and education are copied from your profile, never written by the AI. Without an AI provider the resume is your own lines reordered by relevance. **Resumes & Cover Letters** shows your profile and the tailored version side by side, the source of every line, and what was removed; documents download as PDF or Word only after you approve them. **Answer Bank**: form questions are classified; salary, notice period, work authorization, demographic and legal questions are never sent to the AI and are answered only from your saved answers (encrypted); other questions are drafted from your profile and fact-checked. An adversarial eval in `evals/documents/`. Not yet: the LangGraph prepare graph (moved to M6), editing a draft by hand |
 | M6 Browser agent (mock sites) | **Implemented.** **Applications** → *Practice on a mock site* (six fictional forms in `mock-sites/`: Greenhouse-, Lever- and multi-step-style, an unlabelled "tricky" form, CAPTCHA and login walls). With an approved resume, **Let the agent fill the form**: a real Chromium in the `browser` container observes the form (labels, ARIA, legends, placeholders), maps each field to one of ~45 canonical keys (adapter rules, label rules, then an LLM limited to those keys), fills it by a fixed policy (profile; approved documents only; fact-checked AI drafts for open questions; salary, notice and relocation only from your answer bank; legal, visa, demographic and category questions and consent boxes never), reads every value back, moves through multi-step forms, and **stops before the final submit button**. It pauses (LangGraph interrupt) for CAPTCHAs, sign-in, one-time codes, or required questions only you can answer; you answer in the app or act in the **live browser view** (noVNC, proxied only to you), then resume. Activity streams live (SSE); every page's fields, sources and a screenshot are kept encrypted. The browser can open only the mock-sites host and has no way to click a submit button. Field-mapping eval in `evals/forms/` (100% on 70 fields). Not yet: real employers' sites, more than one run at a time per browser container |
 | M7 Approval and submission | **Implemented.** When the agent stops before submit, the application page becomes the **review screen**: every field with its value and source, screenshots, the approved documents, and any required field still empty (which blocks approval). **Approve and submit** needs a tick on "I reviewed every field" and is bound to the SHA-256 fingerprint of exactly that form (every field, whether it is required, its value; uploads by content). The **SubmissionGuard** issues a single-use token that expires after 5 minutes (only its hash is stored). The browser then opens the form again, fills **only the values you approved**, recomputes the fingerprint and redeems the token (one atomic database update) for a one-time permit; the submit button can be pressed only with that permit. A changed value, a changed form, an expired or reused token, or a host other than the mock sites means nothing is sent and the application returns to review. Declaration and consent boxes are ticked only when you tick them in ApplyP. The confirmation page is kept (text and screenshot); every approval, permit, refusal and submission is in the audit log. **Don't submit** closes the application. Submitting works **only on the mock sites**, whose server records field names only. **Review & Submit** lists what waits for you. Not yet: real employers' sites, editing a single value on the review screen (fill again instead), automatic retry after a restart mid-submit |
-| M8 Tracking dashboard | Planned |
+| M8 Tracking, privacy and audit | **Implemented.** **Application Tracker**: every application (sent by ApplyP with your approval, or one you made yourself and recorded with **I applied myself** on a job), with search, filters, source, applied date and next reminder. After submitting you record what the employer does (under review, interview, offer, rejected) through the same state machine that guards everything else; ApplyP doesn't read email. Each application has a timeline (statuses, approvals, notes, reminders), private encrypted notes and follow-up reminders, shown in the app when due (no email or push notifications). Analytics: sent, response rate, interviews, offers, median days to hear back, a funnel, applications per week and by source. **Export CSV** (formula-safe). **Settings**: download all your data (a ZIP of JSON plus your uploads, after re-entering your password), delete your account (password and typing DELETE; rows and files removed), sign out everywhere. **Safety & Audit**: the guarantees, your audit log and a hash-chain integrity check. Not yet: email/push reminders, reading employer replies from your inbox, changing your password |
 | M9 Production readiness | Planned |
 
 Nothing listed as planned exists yet. The earlier prototype (profile CLI, Greenhouse and
@@ -211,6 +211,17 @@ form is one of the mock sites, and opens its application. Tailor and approve a r
   review. **Don't submit** closes the application. Submitted applications can't be deleted; they
   stay in your history with the site's confirmation page.
 
+### Tracking applications
+
+- **Application Tracker** lists what you applied to. Applied on your own? Open the job in Job
+  Discovery and choose **I applied myself**: it is recorded (nothing is sent) and tracked the
+  same way.
+- On a sent application, record the employer's response: **Under review**, **Interview**,
+  **Offer** or **Rejected** (offer and rejected are final). Add notes and reminders ("In 7
+  days"); due reminders show on the dashboard and in the tracker.
+- **Export CSV** downloads the tracker with its current filter. **Settings** → *Download all your
+  data* gives a ZIP of everything ApplyP holds about you; *Delete your account* removes it.
+
 The browser may open only the hosts in `APPLYP_BROWSER_ALLOWED_HOSTS` (the `mock-sites`
 container); every other request is blocked. Applications for real jobs are refused.
 
@@ -287,6 +298,12 @@ All under `/api/v1`. Writes need the `X-CSRF-Token` header returned at sign-in.
 | `GET /applications/{id}/events?after=`, `GET /applications/{id}/events/stream` | Activity; live as server-sent events |
 | `GET /applications/{id}/steps/{n}/screenshot` | Screenshot of a filled page (or the page after submitting) |
 | `GET /applications/{id}/live/vnc_lite.html`, WebSocket `/applications/{id}/live/websockify` | Live browser view, only for you and only while the agent works |
+| `GET /tracker?state=&q=&sent=`, `GET /tracker/analytics`, `GET /tracker/export.csv` | The tracker, its numbers, and the CSV |
+| `POST /applications/{id}/status` `{state, note}`, `POST /applications/mark-applied` `{job_id, applied_at}` | Record the employer's response; track an application you made yourself |
+| `GET /applications/{id}/timeline`, `GET\|POST /applications/{id}/notes`, `DELETE /notes/{id}` | Timeline and notes |
+| `GET /reminders?open=&within_days=`, `GET\|POST /applications/{id}/reminders`, `PATCH\|DELETE /reminders/{id}` | Reminders |
+| `POST /me/export` `{password}`, `POST /me/delete` `{password, confirm: "DELETE"}`, `POST /me/sign-out-everywhere` | Your data and sessions (5 wrong passwords an hour, then wait) |
+| `GET /audit?before=&limit=`, `POST /audit/verify` | Your audit entries; check the whole log's hash chain |
 | `GET /health`, `GET /ready` | Probes |
 
 Interactive docs: http://localhost:8000/docs (development only).
@@ -338,4 +355,11 @@ npm run build
 - Logs pass through a redaction filter that removes emails, phone numbers, tokens and
   sensitive fields (implemented: `backend/app/core/redaction.py`).
 - Sensitive columns are encrypted with AES-256-GCM bound to their row
-  (implemented: `backend/app/core/crypto.py`; wired to tables from M1).
+  (implemented: `backend/app/core/crypto.py`; wired to tables from M1; notes and reminder titles
+  from M8).
+- Only the approved submit path can mark an application submitted by the agent; the other way in
+  is you recording an application you made yourself (implemented:
+  `backend/app/services/applications.py`, `transition`).
+- You can export or delete all your data; both ask for your password again (implemented:
+  `backend/app/services/account.py`). The audit log is append-only, so a deleted account's entries
+  stay, holding its id and actions, not profile data, answers or files.

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { JobBadges } from "@/components/job-badges";
 import { MatchPanel } from "@/components/match";
 import { ApplyWithAgent } from "@/components/applications";
+import { MarkApplied } from "@/components/tracking";
 import { GenerateButtons } from "@/components/studio";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -84,6 +85,9 @@ export default function JobDetailPage() {
           <CardBody>
             <GenerateButtons jobId={id} />
             <ApplyWithAgent jobId={id} />
+            <div className="mt-3">
+              <MarkApplied jobId={id} />
+            </div>
           </CardBody>
         </Card>
       ) : null}

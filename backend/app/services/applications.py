@@ -9,6 +9,15 @@ States::
          └── cancel ────────┘             └──fill again──▶ filling             submitted
     filling / waiting_human / submitting ──▶ failed ──fill──▶ filling
 
+After submitting, the user records what the employer does (app.services.tracking)::
+
+    submitted ──▶ under_review ──▶ interview ──▶ offer
+        │              │               │
+        └──────────────┴───────────────┴──▶ rejected
+
+An application the user made outside ApplyP can be tracked too: docs_review, failed or
+rejected_by_user ──"I applied myself"──▶ submitted (``submitted_via = "manual"``).
+
 Submitting is guarded by ``app.services.submission`` (approval token bound to the form's hash).
 
 The browser agent runs in the browser container; it is sent commands over Redis.
@@ -51,7 +60,7 @@ COMMANDS = "browser:commands"
 CONFIG = Path(__file__).resolve().parents[3] / "config" / "mock_jobs.yaml"
 
 TRANSITIONS: dict[str, set[str]] = {
-    "docs_review": {"filling", "withdrawn"},
+    "docs_review": {"filling", "withdrawn", "submitted"},
     "filling": {"waiting_human", "ready_for_review", "failed", "docs_review", "withdrawn"},
     "waiting_human": {
         "filling", "submitting", "failed", "docs_review", "ready_for_review", "withdrawn"
@@ -59,9 +68,14 @@ TRANSITIONS: dict[str, set[str]] = {
     "ready_for_review": {"filling", "approved", "rejected_by_user", "withdrawn"},
     "approved": {"submitting", "ready_for_review", "failed", "withdrawn"},
     "submitting": {"submitted", "waiting_human", "ready_for_review", "failed", "withdrawn"},
-    "submitted": set(),
-    "rejected_by_user": {"withdrawn"},
-    "failed": {"filling", "docs_review", "withdrawn"},
+    # Tracking, recorded by the user (the employer's side; ApplyP doesn't read email).
+    "submitted": {"under_review", "interview", "offer", "rejected"},
+    "under_review": {"interview", "offer", "rejected"},
+    "interview": {"offer", "rejected"},
+    "offer": set(),
+    "rejected": set(),
+    "rejected_by_user": {"withdrawn", "submitted"},
+    "failed": {"filling", "docs_review", "withdrawn", "submitted"},
     "withdrawn": set(),
 }  # fmt: skip
 ACTIVE_RUN = ("queued", "running", "waiting_human")
@@ -84,6 +98,10 @@ async def transition(
 ) -> None:
     if to != app.state and to not in TRANSITIONS[app.state]:
         raise ApplicationError(f"Can't go from {app.state} to {to}.")
+    # The agent reaches "submitted" only from "submitting" (after the SubmissionGuard); the
+    # other ways in are the user recording an application they made themselves.
+    if to == "submitted" and app.state != "submitting" and actor != "user":
+        raise ApplicationError("Only the approved submit path can mark this submitted.")
     db.add(
         ApplicationStatusHistory(
             application_id=app.id,
@@ -423,8 +441,13 @@ async def cancel(db: AsyncSession, user: User, app_id: uuid.UUID) -> Application
     return app
 
 
+# Submitted by ApplyP (or on the way): kept in the user's history.
+KEEP = ("approved", "submitting", "submitted", "under_review", "interview", "offer", "rejected")
+
+
 def deletable(app: Application) -> bool:
-    return app.state not in ("submitted", "submitting", "approved")
+    # A record of an application made outside ApplyP is the user's own; they may remove it.
+    return app.state not in KEEP or app.submitted_via == "manual"
 
 
 async def withdraw(db: AsyncSession, user: User, app_id: uuid.UUID) -> None:

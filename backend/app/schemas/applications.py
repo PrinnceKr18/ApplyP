@@ -15,6 +15,11 @@ ApplicationState = Literal[
     "rejected_by_user",
     "failed",
     "withdrawn",
+    # after submitting, recorded by the user
+    "under_review",
+    "interview",
+    "offer",
+    "rejected",
 ]
 RunStatus = Literal["queued", "running", "waiting_human", "succeeded", "failed", "cancelled"]
 
@@ -138,6 +143,10 @@ class ApplicationDetail(ApplicationSummary):
     )
     approval: ApprovalOut | None = None
     submitted_at: datetime | None = None
+    submitted_via: Literal["agent", "manual"] | None = Field(
+        default=None,
+        description="agent: by ApplyP with your approval; manual: you applied yourself",
+    )
     submit_confirmed: bool | None = Field(
         default=None, description="Whether the site showed a confirmation after submitting."
     )

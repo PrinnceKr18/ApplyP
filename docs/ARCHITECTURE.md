@@ -21,9 +21,9 @@
 
 In M0 the prototype moved unchanged to `archive/prototype/`; the profile schema and its tests were ported to `backend/`.
 
-Since then M1–M7 have been built (see the README's status table and the "As built" notes in
+Since then M1–M8 have been built (see the README's status table and the "As built" notes in
 each section): the browser agent, approval and submission work on the mock sites only.
-Tracking (M8) and production readiness (M9) are **planned**, not implemented.
+Production readiness (M9) is **planned**, not implemented.
 
 ---
 
@@ -613,6 +613,31 @@ the design above:
   reminders (Celery Beat), search and filters, and CSV export (streamed and
   scoped to the user).
 - Reading email or recruiter replies to update statuses automatically: **post-MVP**.
+
+**As built in M8 (2026-12-12):** `backend/app/services/tracking.py`, `account.py`, the
+`tracking` and `account` routers, tables `application_notes` and `reminders` and
+`applications.submitted_via` (migration 0010). Differences from the design above:
+- **Statuses after submitting** are `under_review`, `interview`, `offer` and `rejected`
+  (offer and rejected are final). The user sets them; `transition` validates them like every
+  other state change and writes `application_status_history`. `transition` also refuses
+  `submitted` from anything but `submitting` unless the actor is the user.
+- **"I applied myself"** records an application made outside ApplyP (`submitted_via =
+  "manual"`) for any job the user can see, from `docs_review`, `failed` or `rejected_by_user`, or
+  as a new application. Nothing is sent. Such a record can be removed; agent submissions can't.
+- **Reminders are in-app only**: shown when due (dashboard, tracker, the application). There is
+  no Celery Beat job, because there is nothing to send yet; email or push is post-MVP.
+- **Analytics** are computed per request from the user's own rows (counts, rates, median days
+  from submitted to the first response status, the last 8 weeks, by source). The funnel's
+  "Filled" counts applications whose fill run reached the submit button.
+- **CSV** is streamed, scoped to the user, UTF-8 with a BOM, and prefixes cells that start with
+  `= + - @` (or a tab / carriage return) with `'` so a spreadsheet won't run them. Notes' text is
+  left out; the full data export has it.
+- **Export and deletion** need the password again (5 wrong attempts an hour per account).
+  Export is a ZIP of decrypted JSON plus the uploaded files (screenshots left out). Deletion
+  cancels the user's agent runs, revokes sessions, deletes the user (rows go by cascade) and the
+  user's storage folder. Audit entries stay (append-only chain).
+- **Audit page**: the user's own entries, newest first; "Check integrity" recomputes the whole
+  chain (`audit.verify_chain`), which is linear in the log's size.
 
 ---
 

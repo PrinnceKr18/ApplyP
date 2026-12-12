@@ -3,9 +3,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { api, ApiError } from "./client";
+import { api, ApiError, download } from "./client";
 import type {
   AgentEvent,
+  Analytics,
+  AuditPage,
+  ChainReport,
+  Note,
+  Reminder,
+  TimelineItem,
+  TrackedState,
+  TrackerRow,
   AnswerIn,
   ApplicationDetail,
   ApplicationSummary,
@@ -513,4 +521,139 @@ export function useActivity(id: string) {
     };
   }, [id, qc]);
   return events;
+}
+
+// ---------- tracking, privacy and audit (M8) ----------
+
+export type TrackerFilter = { states?: string[]; q?: string; sent?: boolean };
+
+function trackerQuery(f: TrackerFilter): string {
+  const p = new URLSearchParams();
+  for (const s of f.states ?? []) p.append("state", s);
+  if (f.q?.trim()) p.set("q", f.q.trim());
+  if (f.sent) p.set("sent", "true");
+  const qs = p.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export function useTracker(f: TrackerFilter) {
+  return useQuery({
+    queryKey: ["tracker", "rows", f],
+    queryFn: () => api<TrackerRow[]>(`/tracker${trackerQuery(f)}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAnalytics() {
+  return useQuery({ queryKey: ["tracker", "analytics"], queryFn: () => api<Analytics>("/tracker/analytics") });
+}
+
+export function useExportCsv() {
+  return useMutation({ mutationFn: (f: TrackerFilter) => download(`/tracker/export.csv${trackerQuery(f)}`) });
+}
+
+/** After a tracking change: the application, its timeline, the tracker and the dashboard. */
+function useTrackingMutation<V, R>(appId: string | null, fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["tracker"] });
+      void qc.invalidateQueries({ queryKey: ["reminders"] });
+      void qc.invalidateQueries({ queryKey: ["applications"] });
+      if (appId) void qc.invalidateQueries({ queryKey: ["timeline", appId] });
+    },
+  });
+}
+
+export function useSetStatus(appId: string) {
+  return useTrackingMutation(appId, (v: { state: TrackedState; note?: string }) =>
+    api<ApplicationDetail>(`/applications/${appId}/status`, { json: v }),
+  );
+}
+
+export function useMarkApplied() {
+  return useTrackingMutation(null, (v: { job_id: string; applied_at?: string }) =>
+    api<ApplicationDetail>("/applications/mark-applied", { json: v }),
+  );
+}
+
+export function useTimeline(appId: string) {
+  return useQuery({
+    queryKey: ["timeline", appId],
+    queryFn: () => api<TimelineItem[]>(`/applications/${appId}/timeline`),
+  });
+}
+
+export function useNotes(appId: string) {
+  return useQuery({ queryKey: ["timeline", appId, "notes"], queryFn: () => api<Note[]>(`/applications/${appId}/notes`) });
+}
+
+export function useAddNote(appId: string) {
+  return useTrackingMutation(appId, (body: string) => api<Note>(`/applications/${appId}/notes`, { json: { body } }));
+}
+
+export function useDeleteNote(appId: string) {
+  return useTrackingMutation(appId, (id: string) => api<void>(`/notes/${id}`, { method: "DELETE" }));
+}
+
+export function useReminders(opts: { appId?: string; withinDays?: number } = {}) {
+  return useQuery({
+    queryKey: ["reminders", opts],
+    queryFn: () =>
+      api<Reminder[]>(
+        opts.appId
+          ? `/applications/${opts.appId}/reminders`
+          : `/reminders${opts.withinDays !== undefined ? `?within_days=${opts.withinDays}` : ""}`,
+      ),
+  });
+}
+
+export function useAddReminder(appId: string) {
+  return useTrackingMutation(appId, (v: { title: string; due_at: string }) =>
+    api<Reminder>(`/applications/${appId}/reminders`, { json: v }),
+  );
+}
+
+export function useReminderDone(appId: string | null) {
+  return useTrackingMutation(appId, ({ id, done }: { id: string; done: boolean }) =>
+    api<void>(`/reminders/${id}`, { method: "PATCH", json: { done } }),
+  );
+}
+
+export function useDeleteReminder(appId: string | null) {
+  return useTrackingMutation(appId, (id: string) => api<void>(`/reminders/${id}`, { method: "DELETE" }));
+}
+
+export function useAudit(before: number | null) {
+  return useQuery({
+    queryKey: ["audit", before],
+    queryFn: () => api<AuditPage>(`/audit?limit=50${before ? `&before=${before}` : ""}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useVerifyAudit() {
+  return useMutation({ mutationFn: () => api<ChainReport>("/audit/verify", { method: "POST" }) });
+}
+
+export function useExportData() {
+  return useMutation({ mutationFn: (password: string) => download("/me/export", { json: { password } }) });
+}
+
+/** Ends the session(s); the caller then sends the browser to the sign-in page. */
+export function useDeleteAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (password: string) => api<void>("/me/delete", { json: { password, confirm: "DELETE" } }),
+    onSuccess: () => qc.clear(),
+  });
+}
+
+export function useSignOutEverywhere() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/me/sign-out-everywhere", { method: "POST" }),
+    onSuccess: () => qc.clear(),
+  });
 }
